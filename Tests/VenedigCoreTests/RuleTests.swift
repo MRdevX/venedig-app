@@ -1,0 +1,141 @@
+import Foundation
+import Testing
+@testable import VenedigCore
+
+@Suite struct RuleTests {
+    @Test func derivedDataPerProject() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Developer/Xcode/DerivedData/MyApp-abcdefghijklmnopqrstuvwxyzab/Build/x.o", bytes: 100_000)
+        try fx.file("Library/Developer/Xcode/DerivedData/ModuleCache.noindex/m.pcm", bytes: 50_000)
+        let findings = try await XcodeDerivedDataRule().scan(fx.context)
+        #expect(findings.count == 2)
+        #expect(findings.contains { $0.name == "MyApp" && $0.selectedByDefault })
+        #expect(findings.contains { $0.name == "Shared module cache" })
+    }
+
+    @Test func archivesPreselectOnlyStale() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let old = try fx.dir("Library/Developer/Xcode/Archives/2025-01-01/Old.xcarchive")
+        try fx.file("Library/Developer/Xcode/Archives/2025-01-01/Old.xcarchive/Info.plist", bytes: 1000)
+        try fx.touch(old, daysAgo: 200)
+        try fx.file("Library/Developer/Xcode/Archives/2026-10-20/New.xcarchive/Info.plist", bytes: 1000)
+        let findings = try await XcodeArchivesRule().scan(fx.context)
+        #expect(findings.count == 2)
+        #expect(findings.first { $0.name == "Old" }?.selectedByDefault == true)
+        #expect(findings.first { $0.name == "New" }?.selectedByDefault == false)
+    }
+
+    @Test func deviceSupportKeepsNewest() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let old = try fx.dir("Library/Developer/Xcode/iOS DeviceSupport/17.0 (21A1)")
+        try fx.file("Library/Developer/Xcode/iOS DeviceSupport/17.0 (21A1)/Symbols/x", bytes: 1000)
+        try fx.touch(old, daysAgo: 300)
+        try fx.file("Library/Developer/Xcode/iOS DeviceSupport/18.0 (22A1)/Symbols/x", bytes: 1000)
+        let findings = try await XcodeDeviceSupportRule().scan(fx.context)
+        #expect(findings.count == 2)
+        #expect(findings.first { $0.name.contains("17.0") }?.selectedByDefault == true)
+        #expect(findings.first { $0.name.contains("18.0") }?.selectedByDefault == false)
+    }
+
+    @Test func gradleWrapperKeepsNewest() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file(".gradle/caches/modules-2/a.jar", bytes: 10_000)
+        let old = try fx.dir(".gradle/wrapper/dists/gradle-8.0-bin")
+        try fx.file(".gradle/wrapper/dists/gradle-8.0-bin/x.zip", bytes: 1000)
+        try fx.touch(old, daysAgo: 100)
+        try fx.file(".gradle/wrapper/dists/gradle-9.0-bin/x.zip", bytes: 1000)
+        let findings = try await GradleCachesRule().scan(fx.context)
+        #expect(findings.first { $0.name == "Gradle dependency cache" }?.selectedByDefault == true)
+        #expect(findings.first { $0.name == "Wrapper gradle-8.0-bin" }?.selectedByDefault == true)
+        #expect(findings.first { $0.name == "Wrapper gradle-9.0-bin" }?.selectedByDefault == false)
+    }
+
+    @Test func packageCachesSkipMissing() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file(".npm/_cacache/index/x", bytes: 5000)
+        try fx.file("Library/pnpm/store/v3/files/x", bytes: 5000)
+        let findings = try await PackageManagerCachesRule().scan(fx.context)
+        #expect(findings.count == 2)
+        #expect(findings.first { $0.name == "npm cache" }?.selectedByDefault == true)
+        #expect(findings.first { $0.name == "pnpm content store" }?.selectedByDefault == false)
+    }
+
+    @Test func androidImagesCrossCheckAVDs() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Android/sdk/system-images/android-34/google_apis/arm64-v8a/system.img", bytes: 50_000)
+        try fx.file("Library/Android/sdk/system-images/android-33/default/x86_64/system.img", bytes: 50_000)
+        try fx.file(".android/avd/pixel.avd/config.ini", content: "avd.ini.encoding=UTF-8\nimage.sysdir.1=system-images/android-34/google_apis/arm64-v8a/\n")
+        try fx.file(".android/avd/pixel.avd/snapshots/default_boot/ram.bin", bytes: 70_000)
+        let images = try await AndroidImagesRule().scan(fx.context)
+        #expect(images.count == 2)
+        #expect(images.first { $0.name.contains("android-34") }?.selectedByDefault == false)
+        #expect(images.first { $0.name.contains("android-33") }?.selectedByDefault == true)
+        let snaps = try await AndroidAVDSnapshotsRule().scan(fx.context)
+        #expect(snaps.count == 1 && snaps[0].name == "pixel snapshots" && snaps[0].selectedByDefault)
+    }
+
+    @Test func tempRules() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("node-compile-cache/v1/x", under: fx.tmp, bytes: 5000)
+        try fx.file("tsx-501/x", under: fx.tmp, bytes: 5000)
+        try fx.file("com.google.Chrome.code_sign_clone/Chrome.app/x", under: fx.paths.tmpSibling("X"), bytes: 5000)
+        let node = try await NodeCompileCacheRule().scan(fx.context)
+        #expect(node.count == 2)
+        let clones = try await BrowserCodeSignClonesRule().scan(fx.context)
+        #expect(clones.count == 1 && clones[0].name == "Chrome clone")
+    }
+
+    @Test func electronShipIt() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Caches/com.example.app.ShipIt/update.zip", bytes: 9000)
+        try fx.file("Library/Caches/com.example.other/data", bytes: 9000)
+        let findings = try await ElectronUpdaterLeftoversRule().scan(fx.context)
+        #expect(findings.count == 1 && findings[0].name == "com.example.app")
+    }
+
+    @Test func buildArtifactsNeedMarkers() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let proj = try fx.dir("Develop/site")
+        try fx.file("Develop/site/package.json", content: "{}")
+        try fx.file("Develop/site/node_modules/left-pad/index.js", bytes: 3000)
+        try fx.file("Develop/site/src/index.ts", bytes: 100)
+        try fx.touch(proj, daysAgo: 60)
+        try fx.file("Develop/tools/build/script.sh", bytes: 100)
+        try fx.file("Develop/rusty/Cargo.toml", content: "[package]")
+        try fx.file("Develop/rusty/target/debug/bin", bytes: 3000)
+
+        var rule = BuildArtifactsRule()
+        rule.staleAfterDays = 30
+        let findings = try await rule.scan(fx.context)
+        #expect(findings.count == 2, "\(findings.map(\.name))")
+        #expect(findings.first { $0.name == "site/node_modules" }?.selectedByDefault == true)
+        #expect(findings.first { $0.name == "rusty/target" }?.selectedByDefault == false)
+        #expect(!findings.contains { $0.name == "tools/build" })
+    }
+
+    @Test func claudeWorktrees() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let sh = Shell()
+        let repo = try fx.dir("Develop/repo")
+        try await sh.check(["git", "-C", repo.path, "init", "-q", "-b", "main"])
+        try fx.file("Develop/repo/.gitignore", content: "node_modules/\n")
+        try await sh.check(["git", "-C", repo.path, "add", ".gitignore"])
+        try await sh.check(["git", "-C", repo.path, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "init"])
+        try fx.dir("Develop/repo/.claude/worktrees")
+        try await sh.check(["git", "-C", repo.path, "worktree", "add", "-q", "-b", "feat-merged", ".claude/worktrees/merged"])
+        try fx.file("Develop/repo/.claude/worktrees/merged/node_modules/x", bytes: 20_000)
+        try await sh.check(["git", "-C", repo.path, "worktree", "add", "-q", "-b", "feat-dirty", ".claude/worktrees/dirty"])
+        try fx.file("Develop/repo/.claude/worktrees/dirty/work.txt", content: "wip")
+        try fx.file("Develop/repo/.claude/worktrees/orphan/node_modules/x", bytes: 20_000)
+        try fx.file("Develop/repo/.claude/worktrees/orphan/.git", content: "gitdir: /nonexistent/.git/worktrees/orphan\n")
+
+        let findings = try await ClaudeWorktreesRule().scan(fx.context)
+        #expect(findings.count == 3, "\(findings.map(\.name))")
+        let merged = findings.first { $0.name == "repo/merged" }
+        #expect(merged?.selectedByDefault == true && merged?.detail.contains("merged") == true)
+        let dirty = findings.first { $0.name == "repo/dirty" }
+        #expect(dirty?.selectedByDefault == false && dirty?.risk == .destructive)
+        let orphan = findings.first { $0.name == "repo/orphan" }
+        #expect(orphan?.selectedByDefault == true && orphan?.detail.contains("no longer linked") == true)
+    }
+}
