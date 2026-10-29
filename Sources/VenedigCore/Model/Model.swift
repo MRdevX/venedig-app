@@ -1,0 +1,152 @@
+import Foundation
+
+public struct RuleID: Hashable, Sendable, Codable, RawRepresentable, CustomStringConvertible, ExpressibleByStringLiteral {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public init(_ rawValue: String) { self.rawValue = rawValue }
+    public init(stringLiteral value: String) { self.rawValue = value }
+    public var description: String { rawValue }
+}
+
+public enum JunkCategory: String, Sendable, Codable, CaseIterable, Identifiable {
+    case xcode
+    case simulators
+    case android
+    case packageCaches
+    case worktrees
+    case buildArtifacts
+    case systemTemp
+    case appLeftovers
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .xcode: "Xcode"
+        case .simulators: "Simulators"
+        case .android: "Android"
+        case .packageCaches: "Package caches"
+        case .worktrees: "Claude worktrees"
+        case .buildArtifacts: "Build artifacts"
+        case .systemTemp: "Temporary files"
+        case .appLeftovers: "App leftovers"
+        }
+    }
+
+    public var systemImage: String {
+        switch self {
+        case .xcode: "hammer"
+        case .simulators: "iphone"
+        case .android: "smartphone"
+        case .packageCaches: "shippingbox"
+        case .worktrees: "arrow.triangle.branch"
+        case .buildArtifacts: "folder.badge.gearshape"
+        case .systemTemp: "clock.arrow.circlepath"
+        case .appLeftovers: "app.dashed"
+        }
+    }
+}
+
+public enum Risk: String, Sendable, Codable, Comparable {
+    case safe
+    case review
+    case destructive
+
+    private var order: Int {
+        switch self { case .safe: 0; case .review: 1; case .destructive: 2 }
+    }
+    public static func < (lhs: Risk, rhs: Risk) -> Bool { lhs.order < rhs.order }
+}
+
+public enum CleanAction: Sendable, Hashable, Codable {
+    case removePath
+    case command([String])
+}
+
+public enum CleanMode: String, Sendable, Codable {
+    case trash
+    case permanent
+}
+
+public struct Finding: Sendable, Identifiable, Hashable, Codable {
+    public let id: UUID
+    public let ruleID: RuleID
+    public let category: JunkCategory
+    public let url: URL
+    public let bytes: Int64
+    public let itemCount: Int
+    public let lastUsed: Date?
+    public let name: String
+    public let detail: String
+    public let risk: Risk
+    public let action: CleanAction
+    public let selectedByDefault: Bool
+
+    public init(
+        id: UUID = UUID(),
+        ruleID: RuleID,
+        category: JunkCategory,
+        url: URL,
+        bytes: Int64,
+        itemCount: Int,
+        lastUsed: Date?,
+        name: String,
+        detail: String,
+        risk: Risk,
+        action: CleanAction = .removePath,
+        selectedByDefault: Bool
+    ) {
+        self.id = id
+        self.ruleID = ruleID
+        self.category = category
+        self.url = url
+        self.bytes = bytes
+        self.itemCount = itemCount
+        self.lastUsed = lastUsed
+        self.name = name
+        self.detail = detail
+        self.risk = risk
+        self.action = action
+        self.selectedByDefault = selectedByDefault
+    }
+}
+
+public struct ScanReport: Sendable {
+    public var findings: [Finding]
+    public var errors: [RuleError]
+    public var started: Date
+    public var finished: Date
+
+    public var totalBytes: Int64 { findings.reduce(0) { $0 + $1.bytes } }
+    public var selectedBytes: Int64 { findings.filter(\.selectedByDefault).reduce(0) { $0 + $1.bytes } }
+    public var duration: TimeInterval { finished.timeIntervalSince(started) }
+
+    public func findings(in category: JunkCategory) -> [Finding] {
+        findings.filter { $0.category == category }.sorted { $0.bytes > $1.bytes }
+    }
+}
+
+public struct RuleError: Sendable, Error, CustomStringConvertible {
+    public let ruleID: RuleID
+    public let message: String
+    public init(ruleID: RuleID, message: String) { self.ruleID = ruleID; self.message = message }
+    public var description: String { "\(ruleID): \(message)" }
+}
+
+public enum ScanEvent: Sendable {
+    case ruleStarted(RuleID)
+    case finding(Finding)
+    case ruleFinished(RuleID, findingCount: Int, bytes: Int64)
+    case ruleFailed(RuleError)
+    case finished(ScanReport)
+}
+
+public enum ByteFormat {
+    nonisolated(unsafe) private static let formatter: ByteCountFormatter = {
+        let f = ByteCountFormatter()
+        f.countStyle = .file
+        f.allowsNonnumericFormatting = false
+        return f
+    }()
+    public static func string(_ bytes: Int64) -> String { formatter.string(fromByteCount: bytes) }
+}

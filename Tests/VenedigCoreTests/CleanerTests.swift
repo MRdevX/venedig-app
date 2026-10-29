@@ -1,0 +1,81 @@
+import Foundation
+import Testing
+@testable import VenedigCore
+
+@Suite struct CleanerTests {
+    @Test func pathPolicy() {
+        let home = URL(fileURLWithPath: "/Users/me")
+        #expect(PathPolicy.refusal(for: home, home: home) != nil)
+        #expect(PathPolicy.refusal(for: URL(fileURLWithPath: "/"), home: home) != nil)
+        #expect(PathPolicy.refusal(for: URL(fileURLWithPath: "/Users/me/Library"), home: home) != nil)
+        #expect(PathPolicy.refusal(for: URL(fileURLWithPath: "/Users/me/Documents"), home: home) != nil)
+        #expect(PathPolicy.refusal(for: URL(fileURLWithPath: "/System/Library/Caches"), home: home) != nil)
+        #expect(PathPolicy.refusal(for: URL(fileURLWithPath: "/Applications/Xcode.app"), home: home) != nil)
+        #expect(PathPolicy.refusal(for: URL(fileURLWithPath: "/Users/other/Library/Caches/x"), home: home) != nil)
+        #expect(PathPolicy.refusal(for: URL(fileURLWithPath: "/Users/me/Library/Caches/x"), home: home) == nil)
+        #expect(PathPolicy.refusal(for: URL(fileURLWithPath: "/private/var/folders/ab/cd/T/node-compile-cache"), home: home) == nil)
+        #expect(PathPolicy.refusal(for: URL(fileURLWithPath: "/Users/me/.gradle/caches"), home: home) == nil)
+    }
+
+    @Test func dryRunTouchesNothing() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let target = try fx.dir("Library/Caches/com.x.ShipIt")
+        try fx.file("Library/Caches/com.x.ShipIt/a", bytes: 1000)
+        let findings = try await ElectronUpdaterLeftoversRule().scan(fx.context)
+        let cleaner = Cleaner(context: CleanContext(paths: fx.paths, dryRun: true))
+        let report = await cleaner.clean(findings, mode: .trash)
+        #expect(report.items.count == 1)
+        #expect(report.items[0].outcome == .dryRun)
+        #expect(FileManager.default.fileExists(atPath: target.path))
+        #expect(report.undoLog == nil)
+    }
+
+    @Test func permanentDeleteAndUndoLog() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let target = try fx.dir("Library/Caches/com.y.ShipIt")
+        try fx.file("Library/Caches/com.y.ShipIt/nested/a", bytes: 1000)
+        let findings = try await ElectronUpdaterLeftoversRule().scan(fx.context)
+        // fixture home lives under /private/var/folders (NSTemporaryDirectory), which PathPolicy allows
+        let cleaner = Cleaner(context: CleanContext(paths: fx.paths, dryRun: false))
+        let report = await cleaner.clean(findings, mode: .permanent)
+        #expect(report.items[0].outcome == .deleted)
+        #expect(!FileManager.default.fileExists(atPath: target.path))
+        let entries = Undo.entries(paths: fx.paths)
+        #expect(entries.count == 1)
+        #expect(entries.first?.trashed == nil)
+        #expect(entries.first?.original.path.hasSuffix("home/Library/Caches/com.y.ShipIt") == true)
+    }
+
+    @Test func trashAndRestore() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let target = try fx.dir("Library/Caches/com.z.ShipIt")
+        try fx.file("Library/Caches/com.z.ShipIt/a", bytes: 1000)
+        let findings = try await ElectronUpdaterLeftoversRule().scan(fx.context)
+        let cleaner = Cleaner(context: CleanContext(paths: fx.paths, dryRun: false))
+        let report = await cleaner.clean(findings, mode: .trash)
+        guard case .trashed(let dest) = report.items[0].outcome else {
+            Issue.record("expected trashed, got \(report.items[0].outcome)"); return
+        }
+        #expect(!FileManager.default.fileExists(atPath: target.path))
+        #expect(FileManager.default.fileExists(atPath: dest.path))
+        let entry = try #require(Undo.entries(paths: fx.paths).first)
+        #expect(entry.canRestore)
+        try Undo.restore(entry)
+        #expect(FileManager.default.fileExists(atPath: target.appending(path: "a").path))
+    }
+
+    @Test func preflightSkips() async throws {
+        struct AlwaysRefuse: CleanupRule {
+            let id: RuleID = "refuse"; let name = "r"; let category = JunkCategory.systemTemp; let risk = Risk.safe; let explanation = ""
+            func scan(_ ctx: ScanContext) async throws -> [Finding] { [] }
+            func preflight(_ finding: Finding, _ ctx: CleanContext) async -> String? { "nope" }
+        }
+        let fx = try Fixture(); defer { fx.remove() }
+        let target = try fx.dir("Library/Caches/thing")
+        let f = Finding(ruleID: "refuse", category: .systemTemp, url: target, bytes: 1, itemCount: 1, lastUsed: nil, name: "t", detail: "", risk: .safe, selectedByDefault: true)
+        let cleaner = Cleaner(rules: [AlwaysRefuse()], context: CleanContext(paths: fx.paths, dryRun: false))
+        let report = await cleaner.clean([f], mode: .permanent)
+        #expect(report.items[0].outcome == .skipped(reason: "nope"))
+        #expect(FileManager.default.fileExists(atPath: target.path))
+    }
+}

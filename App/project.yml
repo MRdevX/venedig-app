@@ -1,0 +1,45 @@
+name: Venedig
+options:
+  bundleIdPrefix: com.targela
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+packages:
+  venedig:
+    path: ..
+targets:
+  Venedig:
+    type: application
+    platform: macOS
+    sources:
+      - path: Venedig
+    dependencies:
+      - package: venedig
+        product: VenedigCore
+    info:
+      path: Venedig/Info.plist
+      properties:
+        CFBundleDisplayName: Venedig
+        CFBundleName: Venedig
+        LSApplicationCategoryType: public.app-category.utilities
+        NSHumanReadableCopyright: ""
+        NSAppleEventsUsageDescription: Venedig asks Finder to empty the Trash when you choose Empty Trash.
+    entitlements:
+      path: Venedig/Venedig.entitlements
+      properties:
+        com.apple.security.app-sandbox: false
+        com.apple.security.automation.apple-events: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.targela.Venedig
+        PRODUCT_NAME: Venedig
+        MARKETING_VERSION: 0.1.0
+        CURRENT_PROJECT_VERSION: 1
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: BV2N3GMKLP
+        COMBINE_HIDPI_IMAGES: YES
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor

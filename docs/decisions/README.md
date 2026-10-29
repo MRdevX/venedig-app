@@ -1,0 +1,9 @@
+# Decision records
+
+Why the project is the way it is. Accepted records are binding; supersede, never edit.
+Template: `_template.md`. Process: skill `house-decision`.
+
+| ID | Title | Status | Date |
+| -- | ----- | ------ | ---- |
+| [DR-0001](0001-native-swift-app-without-sandbox.md) | Build Venedig as a native Swift app without the App Sandbox | accepted | 2026-10-30 |
+| [DR-0002](0002-trash-by-default-with-undo-log.md) | Removals go to the Trash by default and are logged for undo | accepted | 2026-10-30 |

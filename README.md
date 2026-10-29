@@ -22,7 +22,7 @@ App/Venedig/             App sources (AppModel, Views)
 
 ```bash
 swift build && swift test                 # engine + CLI + tests
-cd App && xcodegen generate && open Venedig.xcodeproj   # the app
+make app                                  # xcodegen + xcodebuild of the app
 ```
 
 Or from the command line:
@@ -64,3 +64,9 @@ Implement `preflight` to refuse when the owning app is running.
   `~/Library/Application Support/Venedig/undo/*.jsonl`.
 - Risk levels: safe (rebuildable), review (look first), destructive (uncommitted work;
   never preselected).
+
+## Working on it
+
+Agent and contributor guide, including the house rules this repo follows: [AGENTS.md](AGENTS.md).
+Decisions: [docs/decisions](docs/decisions/README.md). Stack: [docs/stack.md](docs/stack.md).
+Run `make gate` before pushing.

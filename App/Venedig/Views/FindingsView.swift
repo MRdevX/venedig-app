@@ -1,0 +1,161 @@
+import SwiftUI
+import VenedigCore
+
+struct FindingsView: View {
+    @Environment(AppModel.self) private var model
+    let category: JunkCategory?
+
+    @State private var sortOrder = [KeyPathComparator(\Finding.bytes, order: .reverse)]
+    @State private var tableSelection = Set<Finding.ID>()
+
+    private var rows: [Finding] { model.findings(in: category).sorted(using: sortOrder) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let category {
+                CategoryHeader(category: category)
+            }
+            if rows.isEmpty {
+                ContentUnavailableView {
+                    Label(model.phase == .scanning ? "Scanning…" : "Nothing found", systemImage: model.phase == .scanning ? "magnifyingglass" : "checkmark.circle")
+                } description: {
+                    Text(model.phase == .scanning ? "Results appear as each rule finishes." : "No junk in this category.")
+                }
+            } else {
+                table
+            }
+        }
+        .navigationTitle(category?.title ?? "All junk")
+        .navigationSubtitle(subtitle)
+    }
+
+    private var subtitle: String {
+        let total = ByteFormat.string(model.bytes(in: category))
+        if model.phase == .scanning { return "Scanning… \(total) so far" }
+        if let d = model.scanDuration { return "\(total) found in \(String(format: "%.0f", d)) s" }
+        return total
+    }
+
+    private var table: some View {
+        Table(rows, selection: $tableSelection, sortOrder: $sortOrder) {
+            TableColumn("") { f in
+                Toggle("", isOn: Binding(get: { model.isSelected(f.id) }, set: { model.setSelected(f.id, $0) }))
+                    .labelsHidden()
+                    .toggleStyle(.checkbox)
+            }
+            .width(28)
+
+            TableColumn("Name", value: \.name) { f in
+                HStack(spacing: 6) {
+                    Image(systemName: f.category.systemImage).foregroundStyle(.secondary)
+                    Text(f.name).lineLimit(1)
+                    if f.risk == .destructive {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            .help("Has uncommitted work or is not easily recreated")
+                    }
+                }
+                .help(f.url.path)
+            }
+            .width(min: 180, ideal: 260)
+
+            TableColumn("Size", value: \.bytes) { f in
+                Text(ByteFormat.string(f.bytes)).monospacedDigit()
+            }
+            .width(90)
+            .alignment(.trailing)
+
+            TableColumn("Last used", value: \.sortableLastUsed) { f in
+                Text(f.lastUsed.map { $0.formatted(.relative(presentation: .named)) } ?? "–")
+                    .foregroundStyle(.secondary)
+            }
+            .width(110)
+
+            TableColumn("Risk", value: \.risk.rawValue) { f in
+                RiskBadge(risk: f.risk)
+            }
+            .width(80)
+
+            TableColumn("Details", value: \.detail) { f in
+                Text(f.detail).foregroundStyle(.secondary).lineLimit(1).help(f.detail)
+            }
+        }
+        .contextMenu(forSelectionType: Finding.ID.self) { ids in
+            let items = rows.filter { ids.contains($0.id) }
+            Button("Select") { for i in ids { model.setSelected(i, true) } }
+            Button("Deselect") { for i in ids { model.setSelected(i, false) } }
+            Divider()
+            if items.count == 1, let f = items.first {
+                Button("Reveal in Finder") { model.reveal(f) }
+                Button("Copy Path") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(f.url.path, forType: .string)
+                }
+                Divider()
+                Button("Exclude from Future Scans") { model.exclude(f) }
+            }
+        } primaryAction: { ids in
+            if let f = rows.first(where: { ids.contains($0.id) }) { model.reveal(f) }
+        }
+    }
+}
+
+private extension Finding {
+    var sortableLastUsed: Date { lastUsed ?? .distantPast }
+}
+
+struct CategoryHeader: View {
+    @Environment(AppModel.self) private var model
+    let category: JunkCategory
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(RuleCatalog.rules(in: category), id: \.id) { rule in
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "info.circle").foregroundStyle(.secondary).padding(.top, 2)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(rule.name).font(.subheadline.weight(.semibold))
+                        Text(rule.explanation).font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
+                    if model.activeRules.contains(rule.id) { ProgressView().controlSize(.small) }
+                }
+            }
+            HStack {
+                Button("Select all safe") {
+                    for f in model.findings(in: category) where f.risk != .destructive { model.setSelected(f.id, true) }
+                }
+                Button("Select recommended") {
+                    for f in model.findings(in: category) { model.setSelected(f.id, f.selectedByDefault) }
+                }
+                Button("Deselect all") {
+                    for f in model.findings(in: category) { model.setSelected(f.id, false) }
+                }
+                Spacer()
+                Text("\(ByteFormat.string(model.selectedBytes(in: category))) selected")
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            .controlSize(.small)
+        }
+        .padding(12)
+        .background(.quaternary.opacity(0.4))
+        .overlay(alignment: .bottom) { Divider() }
+    }
+}
+
+struct RiskBadge: View {
+    let risk: Risk
+    var body: some View {
+        Text(label)
+            .font(.caption2.weight(.medium))
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(color.opacity(0.18), in: Capsule())
+            .foregroundStyle(color)
+    }
+    private var label: String {
+        switch risk { case .safe: "Safe"; case .review: "Review"; case .destructive: "Careful" }
+    }
+    private var color: Color {
+        switch risk { case .safe: .green; case .review: .blue; case .destructive: .orange }
+    }
+}
