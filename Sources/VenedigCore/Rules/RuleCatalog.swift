@@ -1,0 +1,30 @@
+import Foundation
+
+public enum RuleCatalog {
+    public static let all: [any CleanupRule] = [
+        XcodeDerivedDataRule(),
+        XcodeArchivesRule(),
+        XcodeDeviceSupportRule(),
+        SimulatorDevicesRule(),
+        SimulatorRuntimesRule(),
+        SimulatorCachesRule(),
+        AndroidImagesRule(),
+        AndroidAVDSnapshotsRule(),
+        GradleCachesRule(),
+        PackageManagerCachesRule(),
+        ClaudeWorktreesRule(),
+        BuildArtifactsRule(),
+        NodeCompileCacheRule(),
+        BrowserCodeSignClonesRule(),
+        ClaudeDesktopBuildsRule(),
+        ElectronUpdaterLeftoversRule(),
+    ]
+
+    public static func rule(_ id: RuleID) -> (any CleanupRule)? {
+        all.first { $0.id == id }
+    }
+
+    public static func rules(in category: JunkCategory) -> [any CleanupRule] {
+        all.filter { $0.category == category }
+    }
+}
