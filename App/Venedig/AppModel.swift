@@ -1,0 +1,204 @@
+import AppKit
+import Foundation
+import Observation
+import VenedigCore
+
+@MainActor
+@Observable
+final class AppModel {
+    enum Phase: Equatable { case idle, scanning, cleaning }
+
+    var phase: Phase = .idle
+    var findings: [Finding] = []
+    var selected: Set<Finding.ID> = []
+    var activeRules: Set<RuleID> = []
+    var finishedRules: Set<RuleID> = []
+    var errors: [RuleError] = []
+    var lastScan: Date?
+    var scanDuration: TimeInterval?
+
+    var selectedCategory: JunkCategory?
+    var cleanMode: CleanMode = .trash
+    var showCleanSheet = false
+    var showUndo = false
+    var showFDASheet = false
+    var fdaDismissed = false
+
+    var cleanTotal = 0
+    var cleanDone = 0
+    var cleanCurrent: String?
+    var lastClean: CleanReport?
+
+    var volume: VolumeInfo?
+    var fdaStatus: FullDiskAccess.Status = .unknown
+
+    var excludedPaths: Set<String> {
+        didSet { UserDefaults.standard.set(Array(excludedPaths).sorted(), forKey: "excludedPaths") }
+    }
+    var projectRoots: [String] {
+        didSet { UserDefaults.standard.set(projectRoots, forKey: "projectRoots") }
+    }
+
+    private var scanTask: Task<Void, Never>?
+
+    init() {
+        excludedPaths = Set(UserDefaults.standard.stringArray(forKey: "excludedPaths") ?? [])
+        projectRoots = UserDefaults.standard.stringArray(forKey: "projectRoots")
+            ?? [FileManager.default.homeDirectoryForCurrentUser.appending(path: "Develop").path]
+    }
+
+    var paths: Paths {
+        Paths.current(projectRoots: projectRoots.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) })
+    }
+
+    func start() {
+        refreshStatus()
+        if fdaStatus == .denied, !fdaDismissed {
+            showFDASheet = true
+        } else {
+            scan()
+        }
+    }
+
+    func refreshStatus() {
+        volume = try? VolumeInfo.current()
+        fdaStatus = FullDiskAccess.status()
+    }
+
+    func openFullDiskAccessSettings() {
+        NSWorkspace.shared.open(FullDiskAccess.settingsURL)
+    }
+
+    func scan() {
+        guard phase == .idle else { return }
+        phase = .scanning
+        findings = []
+        selected = []
+        activeRules = []
+        finishedRules = []
+        errors = []
+        refreshStatus()
+        let scanner = Scanner(context: ScanContext(paths: paths))
+        let started = Date()
+        scanTask = Task { [weak self] in
+            for await event in scanner.events() {
+                guard let self, !Task.isCancelled else { break }
+                switch event {
+                case .ruleStarted(let id):
+                    activeRules.insert(id)
+                case .finding(let f):
+                    guard !excludedPaths.contains(f.url.path) else { continue }
+                    findings.append(f)
+                    if f.selectedByDefault { selected.insert(f.id) }
+                case .ruleFinished(let id, _, _):
+                    activeRules.remove(id); finishedRules.insert(id)
+                case .ruleFailed(let e):
+                    activeRules.remove(e.ruleID); finishedRules.insert(e.ruleID); errors.append(e)
+                case .finished(let report):
+                    scanDuration = report.duration
+                }
+            }
+            guard let self else { return }
+            findings.sort { $0.bytes > $1.bytes }
+            lastScan = Date()
+            scanDuration = scanDuration ?? Date().timeIntervalSince(started)
+            phase = .idle
+        }
+    }
+
+    func cancelScan() {
+        scanTask?.cancel()
+        scanTask = nil
+        activeRules = []
+        phase = .idle
+    }
+
+    func findings(in category: JunkCategory?) -> [Finding] {
+        guard let category else { return findings }
+        return findings.filter { $0.category == category }
+    }
+
+    func bytes(in category: JunkCategory?) -> Int64 {
+        findings(in: category).reduce(0) { $0 + $1.bytes }
+    }
+
+    var selectedFindings: [Finding] { findings.filter { selected.contains($0.id) } }
+    var selectedBytes: Int64 { selectedFindings.reduce(0) { $0 + $1.bytes } }
+
+    func selectedBytes(in category: JunkCategory) -> Int64 {
+        findings(in: category).filter { selected.contains($0.id) }.reduce(0) { $0 + $1.bytes }
+    }
+
+    func isCategoryScanning(_ category: JunkCategory) -> Bool {
+        RuleCatalog.rules(in: category).contains { activeRules.contains($0.id) }
+    }
+
+    func isSelected(_ id: Finding.ID) -> Bool { selected.contains(id) }
+
+    func setSelected(_ id: Finding.ID, _ on: Bool) {
+        if on { selected.insert(id) } else { selected.remove(id) }
+    }
+
+    func selectAllSafe() {
+        for f in findings(in: selectedCategory) where f.risk != .destructive { selected.insert(f.id) }
+    }
+
+    func selectDefaults() {
+        selected = Set(findings.filter(\.selectedByDefault).map(\.id))
+    }
+
+    func exclude(_ f: Finding) {
+        excludedPaths.insert(f.url.path)
+        findings.removeAll { $0.id == f.id }
+        selected.remove(f.id)
+    }
+
+    func reveal(_ f: Finding) {
+        NSWorkspace.shared.activateFileViewerSelecting([f.url])
+    }
+
+    var selectedCommandCount: Int { selectedFindings.filter { if case .command = $0.action { true } else { false } }.count }
+
+    func clean() {
+        let targets = selectedFindings
+        guard !targets.isEmpty, phase == .idle else { return }
+        phase = .cleaning
+        cleanTotal = targets.count
+        cleanDone = 0
+        cleanCurrent = nil
+        lastClean = nil
+        let cleaner = Cleaner(context: CleanContext(paths: paths, dryRun: false))
+        let mode = cleanMode
+        Task { [weak self] in
+            guard let self else { return }
+            let report = await cleaner.clean(targets, mode: mode) { event in
+                Task { @MainActor in self.handleCleanEvent(event) }
+            }
+            lastClean = report
+            let removed = Set(report.items.filter { $0.freedBytes > 0 }.map(\.finding.id))
+            findings.removeAll { removed.contains($0.id) }
+            selected.subtract(removed)
+            refreshStatus()
+            phase = .idle
+        }
+    }
+
+    private func handleCleanEvent(_ event: CleanEvent) {
+        switch event {
+        case .starting(let f): cleanCurrent = f.name
+        case .finished: cleanDone += 1
+        }
+    }
+
+    func showTrash() {
+        let trash = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".Trash")
+        NSWorkspace.shared.open(trash)
+    }
+
+    func emptyTrash() {
+        let script = NSAppleScript(source: "tell application \"Finder\" to empty trash")
+        var error: NSDictionary?
+        script?.executeAndReturnError(&error)
+        refreshStatus()
+    }
+}
