@@ -270,3 +270,24 @@ extension RuleTests {
         #expect(!cursor.selectedByDefault && cursor.risk == .review)
     }
 }
+
+extension RuleTests {
+    @Test func claudeDesktopPreselectsSupersededCodeVersions() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Application Support/Claude/claude-code/2.1.308/cli.js", bytes: 5000)
+        try fx.file("Library/Application Support/Claude/claude-code/2.1.309/cli.js", bytes: 5000)
+        try fx.file("Library/Application Support/Claude/vm_bundles/vm.img", bytes: 5000)
+        let findings = try await ClaudeDesktopRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["Claude vm_bundles", "Claude Code 2.1.308"])
+        #expect(findings.first { $0.name == "Claude Code 2.1.308" }?.selectedByDefault == true)
+        #expect(findings.first { $0.name == "Claude vm_bundles" }?.selectedByDefault == false)
+    }
+
+    @Test func agentRuntimesAreReviewOnly() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file(".cache/codex-runtimes/codex-primary-runtime/bin", bytes: 5000)
+        let findings = try await AgentRuntimesRule().scan(fx.context)
+        #expect(findings.map(\.name) == ["Codex runtime"])
+        #expect(findings.first.map { !$0.selectedByDefault && $0.risk == .review } == true)
+    }
+}
