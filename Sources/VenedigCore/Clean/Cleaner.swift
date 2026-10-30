@@ -45,16 +45,20 @@ public actor Cleaner {
         self.rules = Dictionary(uniqueKeysWithValues: rules.map { ($0.id, $0) })
     }
 
-    public func clean(_ findings: [Finding], mode: CleanMode, progress: (@Sendable (CleanEvent) -> Void)? = nil) async -> CleanReport {
+    public func clean(_ findings: [Finding], mode: CleanMode, progress: (@Sendable (CleanEvent) async -> Void)? = nil) async -> CleanReport {
         let before = (try? VolumeInfo.current(for: context.paths.home).availableBytes) ?? 0
         let log = context.dryRun ? nil : UndoLog.open(paths: context.paths)
         var results: [CleanItemResult] = []
         var byRule: [RuleID: [Finding]] = [:]
 
         for f in findings {
-            progress?(.starting(f))
+            if Task.isCancelled {
+                results.append(CleanItemResult(finding: f, outcome: .skipped(reason: "Cancelled")))
+                continue
+            }
+            await progress?(.starting(f))
             let r = await cleanOne(f, mode: mode, log: log)
-            progress?(.finished(r))
+            await progress?(.finished(r))
             results.append(r)
             if r.freedBytes > 0 || context.dryRun { byRule[f.ruleID, default: []].append(f) }
         }
