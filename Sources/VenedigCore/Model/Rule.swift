@@ -106,6 +106,17 @@ public struct ScanContext: Sendable {
         return Int(now.timeIntervalSince(date) / 86_400)
     }
 
+    public struct Classification: Sendable {
+        public let detail: String
+        public let risk: Risk?
+        public let selectedByDefault: Bool
+        public init(detail: String, risk: Risk? = nil, selectedByDefault: Bool) {
+            self.detail = detail
+            self.risk = risk
+            self.selectedByDefault = selectedByDefault
+        }
+    }
+
     public func measure(
         _ url: URL,
         rule: any CleanupRule,
@@ -116,21 +127,35 @@ public struct ScanContext: Sendable {
         selectedByDefault: Bool,
         includeEmpty: Bool = false
     ) async throws -> Finding? {
+        try await measure(url, rule: rule, name: name, lastUsed: lastUsed, includeEmpty: includeEmpty) { _ in
+            Classification(detail: detail, risk: risk, selectedByDefault: selectedByDefault)
+        }
+    }
+
+    public func measure(
+        _ url: URL,
+        rule: any CleanupRule,
+        name: String? = nil,
+        lastUsed: Date? = nil,
+        includeEmpty: Bool = false,
+        classify: (DirectorySize) -> Classification
+    ) async throws -> Finding? {
         guard exists(url) else { return nil }
         let size = try await walker.size(of: url)
         guard includeEmpty || size.bytes > 0 else { return nil }
+        let c = classify(size)
         return Finding(
             ruleID: rule.id,
             category: rule.category,
             url: url,
             bytes: size.bytes,
             itemCount: size.fileCount,
-            lastUsed: lastUsed ?? modificationDate(url),
+            lastUsed: lastUsed ?? size.newestModification ?? modificationDate(url),
             name: name ?? url.lastPathComponent,
-            detail: detail,
-            risk: risk ?? rule.risk,
+            detail: c.detail,
+            risk: c.risk ?? rule.risk,
             action: .removePath,
-            selectedByDefault: selectedByDefault
+            selectedByDefault: c.selectedByDefault
         )
     }
 }
