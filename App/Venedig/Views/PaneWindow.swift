@@ -1,0 +1,303 @@
+import SwiftUI
+import VenedigCore
+
+enum PaneMode { case overview, cleaning, done }
+
+enum PaneSize { case hero, tall, medium, short }
+
+struct PaneWindow: View {
+    @Environment(AppModel.self) private var model
+    let mode: PaneMode
+
+    private static let spacing: CGFloat = 1
+
+    private func weight(_ category: JunkCategory) -> Int64 {
+        mode == .done ? model.bytes(in: category) + model.freedBytes(in: category) : model.bytes(in: category)
+    }
+
+    var body: some View {
+        let hero = JunkCategory.allCases.max { weight($0) < weight($1) }.flatMap { weight($0) > 0 ? $0 : nil } ?? JunkCategory.allCases[0]
+        let rest = JunkCategory.allCases.filter { $0 != hero }
+        HStack(spacing: Self.spacing) {
+            PaneCell(category: hero, size: .hero, mode: mode)
+            GeometryReader { geo in
+                let heights = Self.heights(weights: rest.map(weight), total: geo.size.height, spacing: Self.spacing)
+                VStack(spacing: Self.spacing) {
+                    ForEach(Array(zip(rest, heights)), id: \.0) { category, height in
+                        PaneCell(category: category, size: Self.size(for: height), mode: mode)
+                            .frame(height: height)
+                    }
+                }
+            }
+        }
+        .background(Ink.muntin)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Ink.muntin, lineWidth: 1))
+    }
+
+    static func size(for height: CGFloat) -> PaneSize {
+        switch height {
+        case 150...: .tall
+        case 88...: .medium
+        default: .short
+        }
+    }
+
+    static func heights(weights: [Int64], total: CGFloat, spacing: CGFloat) -> [CGFloat] {
+        let emptyHeight: CGFloat = 34
+        let minHeight: CGFloat = 54
+        let available = total - spacing * CGFloat(max(0, weights.count - 1))
+        let sum = Double(weights.reduce(0, +))
+        guard sum > 0 else { return weights.map { _ in available / CGFloat(max(1, weights.count)) } }
+        let emptyCount = weights.filter { $0 == 0 }.count
+        let forFilled = available - CGFloat(emptyCount) * emptyHeight
+        var heights = weights.map { $0 == 0 ? emptyHeight : max(minHeight, CGFloat(Double($0) / sum) * forFilled) }
+        let filled = zip(weights, heights).filter { $0.0 > 0 }.map(\.1).reduce(0, +)
+        if filled > forFilled {
+            let pinned = zip(weights, heights).filter { $0.0 > 0 && $0.1 <= minHeight }.map(\.1).reduce(0, +)
+            let flexible = filled - pinned
+            let target = forFilled - pinned
+            heights = zip(weights, heights).map { w, h in w > 0 && h > minHeight ? h * target / flexible : h }
+        }
+        return heights
+    }
+}
+
+struct PaneCell: View {
+    @Environment(AppModel.self) private var model
+    let category: JunkCategory
+    let size: PaneSize
+    let mode: PaneMode
+
+    var body: some View {
+        Button { open() } label: {
+            content
+                .padding(.horizontal, size == .hero ? 22 : 20)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(background)
+                .overlay(alignment: .bottom) { sill }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!canOpen)
+        .accessibilityLabel("\(category.title), \(ByteFormat.string(bytes))")
+    }
+
+    private var bytes: Int64 { model.bytes(in: category) }
+    private var safe: Int64 { model.safeBytes(in: category) }
+    private var review: Int64 { model.reviewBytes(in: category) }
+    private var index: String { String(format: "%02d", (JunkCategory.allCases.firstIndex(of: category) ?? 0) + 1) }
+    private var scanning: Bool { model.phase == .scanning && model.isCategoryScanning(category) }
+    private var canOpen: Bool { mode != .cleaning && (bytes > 0 || model.hasScanned) }
+
+    private func open() {
+        if case .done = model.screen { model.dismissDone() }
+        model.selectedCategory = category
+    }
+
+    private var verticalPadding: CGFloat {
+        switch size { case .hero: 20; case .tall: 16; case .medium: 12; case .short: 0 }
+    }
+
+    private enum State {
+        case idle, cleaning(freed: Int64, target: Int64), waiting(target: Int64), cleared(freed: Int64), skipped, remaining(left: Int64, was: Int64)
+    }
+
+    private var state: State {
+        switch mode {
+        case .overview:
+            return .idle
+        case .cleaning:
+            guard let target = model.cleanTargetBytesByCategory[category], target > 0 else { return bytes > 0 ? .skipped : .idle }
+            let freed = model.cleanFreedBytesByCategory[category] ?? 0
+            if model.finishedCategories.contains(category) { return .cleared(freed: freed) }
+            if model.isCategoryCleaning(category) { return .cleaning(freed: freed, target: target) }
+            return .waiting(target: target)
+        case .done:
+            let freed = model.freedBytes(in: category)
+            if freed == 0 { return .idle }
+            return bytes > 0 ? .remaining(left: bytes, was: bytes + freed) : .cleared(freed: freed)
+        }
+    }
+
+    private var background: Color {
+        switch state {
+        case .cleared: mode == .done ? Ink.ground : Ink.mintFill
+        case .remaining: Ink.ground
+        case .skipped: Ink.paneDim
+        case .idle: bytes == 0 && mode == .overview ? Ink.paneDim : (review > 0 && safe == 0 ? Ink.paneDim : Ink.pane)
+        default: Ink.pane
+        }
+    }
+
+    @ViewBuilder
+    private var sill: some View {
+        if mode == .overview, bytes > 0 {
+            GeometryReader { geo in
+                HStack(spacing: 0) {
+                    Rectangle().fill(Ink.mint).frame(width: geo.size.width * CGFloat(Double(safe) / Double(bytes)))
+                    Rectangle().fill(Ink.gold.opacity(safe == 0 ? 0.55 : 1))
+                }
+            }
+            .frame(height: 3)
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch size {
+        case .short: shortRow
+        case .medium: mediumStack
+        case .tall, .hero: tallStack
+        }
+    }
+
+    private var labelRow: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Eyebrow(text: labelText, color: labelColor)
+            Spacer(minLength: 8)
+            Text(index).font(.mono(11, weight: .regular)).foregroundStyle(indexColor)
+        }
+    }
+
+    private var tallStack: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            labelRow
+            Spacer(minLength: 8)
+            if size == .hero || bytes > 0 {
+                Text(descriptionText)
+                    .font(.system(size: 13))
+                    .lineSpacing(3)
+                    .foregroundStyle(Ink.muted)
+                    .frame(maxWidth: 260, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 10)
+            }
+            amount(size == .hero ? 64 : 40)
+            subline.padding(.top, 8)
+        }
+    }
+
+    private var mediumStack: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            labelRow
+            Spacer(minLength: 6)
+            HStack(alignment: .firstTextBaseline) {
+                amount(32)
+                Spacer()
+                subline
+            }
+        }
+    }
+
+    private var shortRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            Eyebrow(text: labelText, color: labelColor)
+            subline
+            Spacer()
+            amount(22)
+            Text(index).font(.mono(11, weight: .regular)).foregroundStyle(indexColor)
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    private func amount(_ pt: CGFloat) -> some View {
+        switch state {
+        case .idle:
+            if bytes > 0 {
+                Amount(bytes: bytes, size: pt, color: safe == 0 && review > 0 ? Ink.textSoft : Ink.text)
+            }
+        case .cleaning(let freed, let target):
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Amount(bytes: freed, size: pt, unitColor: Ink.muted)
+                Text("of \(ByteFormat.string(target))").font(.system(size: max(12, pt * 0.3))).foregroundStyle(Ink.muted)
+            }
+        case .waiting(let target):
+            Amount(bytes: target, size: pt)
+        case .cleared(let freed):
+            if mode == .done {
+                Text("clear").font(.system(size: 13)).foregroundStyle(Ink.faint)
+            } else {
+                Amount(bytes: freed, size: pt, color: Ink.mint, unitColor: Ink.mint)
+            }
+        case .skipped:
+            Amount(bytes: bytes, size: pt, color: Ink.faint, unitColor: Ink.faint)
+        case .remaining(let left, _):
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Amount(bytes: left, size: pt, color: Ink.faintest, unitColor: Ink.faintest)
+                Text("left").font(.system(size: max(12, pt * 0.3))).foregroundStyle(Ink.faintest)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var subline: some View {
+        Group {
+            switch state {
+            case .idle:
+                if scanning {
+                    Text("scanning…").foregroundStyle(Ink.mint)
+                } else if bytes == 0 {
+                    Text(model.hasScanned ? "nothing found" : "not scanned yet").foregroundStyle(Ink.faint)
+                } else if review == 0 {
+                    Text("all safe").foregroundStyle(Ink.mint)
+                } else if safe == 0 {
+                    Text(category == .unusedApps ? "always your call" : "all of it needs your look").foregroundStyle(Ink.gold)
+                } else {
+                    (Text("\(ByteFormat.string(safe)) safe").foregroundStyle(Ink.mint)
+                        + Text(" · ").foregroundStyle(Ink.muted)
+                        + Text("\(ByteFormat.string(review)) to look at").foregroundStyle(Ink.gold))
+                }
+            case .cleaning:
+                Text(model.cleanCurrent.map { "Moving \($0.name)" } ?? "Starting").foregroundStyle(Ink.muted).lineLimit(1)
+            case .waiting:
+                Text("waiting").foregroundStyle(Ink.muted)
+            case .cleared:
+                if mode == .done {
+                    Text("was \(ByteFormat.string(model.freedBytes(in: category)))").foregroundStyle(Ink.faintest)
+                } else if review > 0 {
+                    Text("cleared · \(ByteFormat.string(review)) left for you").foregroundStyle(Ink.mint)
+                } else {
+                    Text("cleared").foregroundStyle(Ink.mint)
+                }
+            case .skipped:
+                Text("not included, still your call").foregroundStyle(Ink.muted)
+            case .remaining(_, let was):
+                (Text("was \(ByteFormat.string(was)) · ").foregroundStyle(Ink.faintest)
+                    + Text("the rest is your call").foregroundStyle(Ink.gold))
+            }
+        }
+        .font(.system(size: 12))
+        .lineLimit(1)
+    }
+
+    private var labelText: String {
+        if case .cleaning = state { return "\(category.title) · now" }
+        return category.title
+    }
+
+    private var labelColor: Color {
+        switch state {
+        case .cleaning, .cleared: mode == .done ? Ink.faint : Ink.mint
+        case .skipped, .remaining: Ink.faint
+        case .idle: bytes == 0 && model.hasScanned ? Ink.faint : Ink.muted
+        case .waiting: Ink.muted
+        }
+    }
+
+    private var indexColor: Color {
+        if case .idle = state, bytes > 0 { return Ink.faint }
+        return mode == .done ? Ink.faintest : Ink.faint
+    }
+
+    private var descriptionText: String {
+        switch state {
+        case .remaining(let left, _) where category == .developer && model.lastClean?.skipped.isEmpty == false:
+            "\(ByteFormat.string(left)) stayed because an app that uses it was open."
+        default:
+            category.summary
+        }
+    }
+}

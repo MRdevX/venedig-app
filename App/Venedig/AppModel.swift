@@ -33,12 +33,9 @@ final class AppModel {
     var freedSinceScan: Int64 = 0
 
     var selectedCategory: JunkCategory? {
-        didSet { highlighted = [] }
+        didSet { searchText = "" }
     }
-    var highlighted: Set<Finding.ID> = []
     var searchText = ""
-    var riskFilter: Risk?
-    var selectedOnly = false
     var cleanMode: CleanMode {
         didSet { UserDefaults.standard.set(cleanMode.rawValue, forKey: "cleanMode") }
     }
@@ -57,8 +54,22 @@ final class AppModel {
 
     var cleanTotal = 0
     var cleanDone = 0
-    var cleanCurrent: String?
+    var cleanCurrent: Finding?
+    var cleanTargetBytes: Int64 = 0
+    var cleanTargetBytesByCategory: [JunkCategory: Int64] = [:]
+    var cleanFreedBytesByCategory: [JunkCategory: Int64] = [:]
+    var finishedCategories: Set<JunkCategory> = []
+    var recentlyCleaned: [CleanItemResult] = []
     var lastClean: CleanReport?
+
+    enum Screen { case overview, choose(JunkCategory), cleaning, done(CleanReport) }
+
+    var screen: Screen {
+        if let lastClean { return .done(lastClean) }
+        if phase == .cleaning { return .cleaning }
+        if let selectedCategory { return .choose(selectedCategory) }
+        return .overview
+    }
 
     var volume: VolumeInfo?
     var fdaStatus: FullDiskAccess.Status = .unknown
@@ -174,24 +185,34 @@ final class AppModel {
         return findings.filter { $0.category == category }
     }
 
-    var isFiltering: Bool { !searchText.isEmpty || riskFilter != nil || selectedOnly }
-
-    func clearFilters() {
-        searchText = ""
-        riskFilter = nil
-        selectedOnly = false
-    }
-
     func visibleFindings(in category: JunkCategory?) -> [Finding] {
         findings(in: category).filter { f in
-            (searchText.isEmpty || f.name.localizedCaseInsensitiveContains(searchText) || f.detail.localizedCaseInsensitiveContains(searchText) || f.url.path.localizedCaseInsensitiveContains(searchText))
-                && (riskFilter == nil || f.risk == riskFilter)
-                && (!selectedOnly || selected.contains(f.id))
+            searchText.isEmpty || f.name.localizedCaseInsensitiveContains(searchText) || f.detail.localizedCaseInsensitiveContains(searchText) || f.url.path.localizedCaseInsensitiveContains(searchText)
         }
     }
 
     func bytes(in category: JunkCategory?) -> Int64 {
         findings(in: category).reduce(0) { $0 + $1.bytes }
+    }
+
+    func safeBytes(in category: JunkCategory?) -> Int64 {
+        findings(in: category).filter(\.selectedByDefault).reduce(0) { $0 + $1.bytes }
+    }
+
+    func reviewBytes(in category: JunkCategory?) -> Int64 {
+        findings(in: category).filter { !$0.selectedByDefault }.reduce(0) { $0 + $1.bytes }
+    }
+
+    func freedBytes(in category: JunkCategory) -> Int64 {
+        lastClean?.items.filter { $0.finding.category == category }.reduce(0) { $0 + $1.freedBytes } ?? 0
+    }
+
+    var totalBytes: Int64 { bytes(in: nil) }
+    var volumeName: String {
+        (try? volume?.url.resourceValues(forKeys: [.volumeNameKey]).volumeName) ?? "This Mac"
+    }
+    var largestCategory: JunkCategory? {
+        JunkCategory.allCases.max { bytes(in: $0) < bytes(in: $1) }.flatMap { bytes(in: $0) > 0 ? $0 : nil }
     }
 
     var selectedFindings: [Finding] { findings.filter { selected.contains($0.id) } }
@@ -211,18 +232,8 @@ final class AppModel {
         if on { selected.insert(id) } else { selected.remove(id) }
     }
 
-    func toggleSelection(_ ids: Set<Finding.ID>) {
-        guard !ids.isEmpty else { return }
-        let allOn = ids.allSatisfy(selected.contains)
-        for id in ids { setSelected(id, !allOn) }
-    }
-
     func selectAllSafe(in category: JunkCategory?) {
         for f in visibleFindings(in: category) where f.risk != .destructive { selected.insert(f.id) }
-    }
-
-    func selectRecommended(in category: JunkCategory?) {
-        for f in visibleFindings(in: category) { setSelected(f.id, f.selectedByDefault) }
     }
 
     func deselectAll(in category: JunkCategory?) {
@@ -239,12 +250,22 @@ final class AppModel {
         NSWorkspace.shared.activateFileViewerSelecting([f.url])
     }
 
-    func revealHighlighted() {
-        let urls = findings.filter { highlighted.contains($0.id) }.map(\.url)
-        if !urls.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(urls) }
+    var canClean: Bool { !selectedFindings.isEmpty && phase == .idle }
+
+    var selectionNeedsConfirmation: Bool {
+        cleanMode == .permanent || selectedFindings.contains { !$0.selectedByDefault }
     }
 
-    var canClean: Bool { !selectedFindings.isEmpty && phase == .idle }
+    func cleanNow() {
+        guard canClean else { return }
+        if selectionNeedsConfirmation { showCleanSheet = true } else { clean() }
+    }
+
+    var cleanFreedBytes: Int64 { cleanFreedBytesByCategory.values.reduce(0, +) }
+    var cleanTargetCategories: [JunkCategory] {
+        JunkCategory.allCases.filter { (cleanTargetBytesByCategory[$0] ?? 0) > 0 }
+    }
+    func isCategoryCleaning(_ category: JunkCategory) -> Bool { cleanCurrent?.category == category }
 
     var selectedByRule: [SelectedGroup] {
         Dictionary(grouping: selectedFindings, by: \.ruleID)
@@ -255,12 +276,23 @@ final class AppModel {
     var selectedCommandCount: Int { selectedFindings.filter { if case .command = $0.action { true } else { false } }.count }
 
     func clean() {
-        let targets = selectedFindings
+        let paneBytes = Dictionary(grouping: selectedFindings, by: \.category).mapValues { $0.reduce(0) { $0 + $1.bytes } }
+        let targets = selectedFindings.sorted {
+            let a = paneBytes[$0.category] ?? 0, b = paneBytes[$1.category] ?? 0
+            return a != b ? a < b : $0.bytes > $1.bytes
+        }
         guard !targets.isEmpty, phase == .idle else { return }
         phase = .cleaning
+        showCleanSheet = false
+        selectedCategory = nil
         cleanTotal = targets.count
         cleanDone = 0
         cleanCurrent = nil
+        cleanTargetBytes = targets.reduce(0) { $0 + $1.bytes }
+        cleanTargetBytesByCategory = paneBytes
+        cleanFreedBytesByCategory = [:]
+        finishedCategories = []
+        recentlyCleaned = []
         lastClean = nil
         let cleaner = Cleaner(context: CleanContext(paths: paths, dryRun: false))
         let mode = cleanMode
@@ -286,10 +318,18 @@ final class AppModel {
 
     private func handleCleanEvent(_ event: CleanEvent) {
         switch event {
-        case .starting(let f): cleanCurrent = f.name
-        case .finished: cleanDone += 1
+        case .starting(let f):
+            if let previous = cleanCurrent, previous.category != f.category { finishedCategories.insert(previous.category) }
+            cleanCurrent = f
+        case .finished(let result):
+            cleanDone += 1
+            cleanFreedBytesByCategory[result.finding.category, default: 0] += result.freedBytes
+            if result.freedBytes > 0 { recentlyCleaned = Array(([result] + recentlyCleaned).prefix(3)) }
+            if cleanDone == cleanTotal { finishedCategories.insert(result.finding.category) }
         }
     }
+
+    func dismissDone() { lastClean = nil }
 
     @discardableResult
     func restore(_ entries: [UndoEntry]) -> [UndoEntry] {

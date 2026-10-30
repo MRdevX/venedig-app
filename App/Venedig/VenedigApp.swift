@@ -9,10 +9,12 @@ struct VenedigApp: App {
         WindowGroup("Venedig") {
             ContentView()
                 .environment(model)
-                .frame(minWidth: 900, minHeight: 560)
+                .preferredColorScheme(.dark)
+                .frame(minWidth: 1040, minHeight: 680)
                 .task { model.start() }
         }
-        .defaultSize(width: 1100, height: 700)
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1180, height: 760)
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandMenu("Scan") {
@@ -27,13 +29,9 @@ struct VenedigApp: App {
                     .keyboardShortcut("a", modifiers: [.command, .shift])
                 Button("Deselect All") { model.deselectAll(in: model.selectedCategory) }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
-                Divider()
-                Button("Reveal in Finder") { model.revealHighlighted() }
-                    .keyboardShortcut("r", modifiers: [.command, .option])
-                    .disabled(model.highlighted.isEmpty)
             }
             CommandMenu("Clean") {
-                Button("Clean…") { model.showCleanSheet = true }
+                Button("Clean Selected") { model.cleanNow() }
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(!model.canClean)
                 Divider()

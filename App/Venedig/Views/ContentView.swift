@@ -7,39 +7,26 @@ struct ContentView: View {
 
     var body: some View {
         @Bindable var model = model
-        NavigationSplitView {
-            SidebarView()
-                .navigationSplitViewColumnWidth(min: 220, ideal: 250)
-        } detail: {
-            FindingsView(category: model.selectedCategory)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) { BottomBar() }
-        .toolbar {
-            if model.phase == .scanning {
-                ToolbarItem(placement: .status) {
-                    ProgressView(value: Double(model.rulesDone), total: Double(max(1, model.ruleTotal)))
-                        .progressViewStyle(.linear)
-                        .frame(width: 120)
-                        .help("\(model.rulesDone) of \(model.ruleTotal) rules done")
+        VStack(spacing: 0) {
+            header
+            Group {
+                switch model.screen {
+                case .overview: OverviewView()
+                case .choose(let category): ChooseView(category: category)
+                case .cleaning: CleaningView()
+                case .done(let report): DoneView(report: report)
                 }
             }
-            ToolbarItemGroup(placement: .primaryAction) {
-                if !model.errors.isEmpty {
-                    Button { showErrors = true } label: {
-                        Label("\(model.errors.count) rules failed", systemImage: "exclamationmark.triangle")
-                    }
-                    .foregroundStyle(.orange)
-                    .popover(isPresented: $showErrors) { ScanErrorsPopover() }
-                }
-                if model.phase == .scanning {
-                    Button { model.cancelScan() } label: { Label("Stop", systemImage: "stop.fill") }
-                } else {
-                    Button { model.scan() } label: { Label("Scan", systemImage: "arrow.clockwise") }
-                        .disabled(model.phase != .idle)
-                }
-                Button { model.showUndo = true } label: { Label("Undo History", systemImage: "arrow.uturn.backward.circle") }
-            }
+            .padding(.top, 12)
+            .padding(.leading, 36)
+            .padding(.trailing, 32)
+            .padding(.bottom, 32)
+            .animation(.easeInOut(duration: 0.2), value: screenKey)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Ink.ground)
+        .foregroundStyle(Ink.text)
+        .tint(Ink.mint)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refreshStatus() }
         .sheet(isPresented: $model.showFDASheet) { FullDiskAccessSheet() }
         .sheet(isPresented: $model.showCleanSheet) { CleanSheet() }
@@ -50,109 +37,51 @@ struct ContentView: View {
             Text(a.message)
         }
     }
-}
 
-struct SidebarView: View {
-    @Environment(AppModel.self) private var model
+    private var screenKey: String {
+        switch model.screen {
+        case .overview: "overview"
+        case .choose(let c): "choose-\(c.rawValue)"
+        case .cleaning: "cleaning"
+        case .done: "done"
+        }
+    }
 
-    var body: some View {
-        @Bindable var model = model
-        List(selection: $model.selectedCategory) {
-            Section {
-                row(title: "All junk", image: "internaldrive", category: nil)
-                    .tag(Optional<JunkCategory>.none)
-            }
-            Section("Categories") {
-                ForEach(JunkCategory.allCases) { cat in
-                    row(title: cat.title, image: cat.systemImage, category: cat)
-                        .tag(Optional(cat))
-                }
-            }
-            if let v = model.volume {
-                Section("Disk") {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ProgressView(value: Double(v.usedBytes), total: Double(v.totalBytes))
-                        Text("\(ByteFormat.string(v.availableBytes)) available of \(ByteFormat.string(v.totalBytes))")
-                            .font(.caption).foregroundStyle(.secondary)
-                        if v.purgeableBytes > 0 {
-                            Text("\(ByteFormat.string(v.purgeableBytes)) purgeable by macOS")
-                                .font(.caption2).foregroundStyle(.tertiary)
-                        }
+    private var header: some View {
+        HStack(spacing: 0) {
+            Color.clear.frame(width: 72)
+            if case .choose = model.screen {
+                Button {
+                    model.selectedCategory = nil
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "chevron.left").font(.system(size: 10, weight: .semibold))
+                        Text("Overview")
                     }
-                    .padding(.vertical, 4)
                 }
+                .buttonStyle(HeaderButtonStyle())
+                .keyboardShortcut(.escape, modifiers: [])
+            }
+            Spacer()
+            if !model.errors.isEmpty {
+                Button("\(model.errors.count) check\(model.errors.count == 1 ? "" : "s") failed") { showErrors = true }
+                    .buttonStyle(HeaderButtonStyle())
+                    .foregroundStyle(Ink.gold)
+                    .popover(isPresented: $showErrors) { ScanErrorsPopover() }
             }
             if model.fdaStatus == .denied {
-                Section("Access") {
-                    Button {
-                        model.showFDASheet = true
-                    } label: {
-                        Label("Full Disk Access off", systemImage: "exclamationmark.shield")
-                            .font(.caption)
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.orange)
-                }
+                Button("Full Disk Access off") { model.showFDASheet = true }
+                    .buttonStyle(HeaderButtonStyle())
+                    .foregroundStyle(Ink.gold)
             }
+            Button("Scan again") { model.scan() }
+                .buttonStyle(HeaderButtonStyle())
+                .disabled(model.phase != .idle)
+                .opacity(model.phase == .idle ? 1 : 0.4)
+            Button("History") { model.showUndo = true }.buttonStyle(HeaderButtonStyle())
+            SettingsLink { Text("Settings") }.buttonStyle(HeaderButtonStyle())
         }
-        .listStyle(.sidebar)
-    }
-
-    @ViewBuilder
-    private func row(title: String, image: String, category: JunkCategory?) -> some View {
-        let bytes = model.bytes(in: category)
-        let scanning = category.map(model.isCategoryScanning) ?? (model.phase == .scanning)
-        HStack {
-            Label(title, systemImage: image)
-            Spacer()
-            if scanning {
-                ProgressView().controlSize(.mini)
-            } else if bytes > 0 {
-                Text(ByteFormat.string(bytes))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-}
-
-struct BottomBar: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        @Bindable var model = model
-        HStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(model.selectedFindings.count) item\(model.selectedFindings.count == 1 ? "" : "s") selected · \(ByteFormat.string(model.selectedBytes))")
-                    .font(.headline.monospacedDigit())
-                if let v = model.volume {
-                    let projected = v.availableBytes + (model.cleanMode == .trash ? 0 : model.selectedBytes)
-                    Text(model.cleanMode == .trash
-                         ? "Items go to the Trash; space frees once you empty it (\(ByteFormat.string(v.availableBytes)) available now)"
-                         : "Projected available after clean: \(ByteFormat.string(projected))")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            Spacer()
-            Picker("Mode", selection: $model.cleanMode) {
-                Text("Move to Trash").tag(CleanMode.trash)
-                Text("Delete permanently").tag(CleanMode.permanent)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 280)
-            Button {
-                model.showCleanSheet = true
-            } label: {
-                Label("Clean…", systemImage: "trash")
-                    .frame(minWidth: 90)
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(!model.canClean)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(.bar)
-        .overlay(alignment: .top) { Divider() }
+        .padding(.trailing, 10)
+        .frame(height: 52)
     }
 }
