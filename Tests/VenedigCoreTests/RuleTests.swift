@@ -191,3 +191,23 @@ extension RuleTests {
         #expect(findings.allSatisfy { $0.selectedByDefault && $0.risk == .safe })
     }
 }
+
+extension RuleTests {
+    @Test func electronCachesOnlyForAppsWithChromiumSignature() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Application Support/Cursor/Code Cache/js/x", bytes: 5000)
+        try fx.file("Library/Application Support/Cursor/Cache/Cache_Data/y", bytes: 5000)
+        try fx.file("Library/Application Support/Cursor/User/settings.json", bytes: 100)
+        try fx.file("Library/Application Support/Plain/Cache/z", bytes: 5000)
+        let findings = try await ElectronCachesRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["Cursor · Cache", "Cursor · Code Cache"])
+    }
+
+    @Test func updaterLeftoversIncludeElectronUpdaterFolders() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Caches/com.example.App.ShipIt/x", bytes: 5000)
+        try fx.file("Library/Caches/@lineardesktop-updater/pending/Linear.zip", bytes: 5000)
+        let findings = try await ElectronUpdaterLeftoversRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["com.example.App", "lineardesktop updater downloads"])
+    }
+}

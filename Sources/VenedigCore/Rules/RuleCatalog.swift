@@ -20,6 +20,7 @@ public enum RuleCatalog {
         BrowserCodeSignClonesRule(),
         BrowserCachesRule(),
         ClaudeDesktopBuildsRule(),
+        ElectronCachesRule(),
         ElectronUpdaterLeftoversRule(),
     ]
 
