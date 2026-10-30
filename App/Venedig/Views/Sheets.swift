@@ -60,7 +60,7 @@ struct CleanSheet: View {
                 .font(.title2.weight(.semibold))
             Text("\(ByteFormat.string(model.selectedBytes)) in total.")
             if model.selectedCommandCount > 0 {
-                Label("\(model.selectedCommandCount) simulator items are removed through `simctl` and cannot go to the Trash.", systemImage: "info.circle")
+                Label("\(model.selectedCommandCount) items are removed by their own tool (simctl, brew, docker) and cannot go to the Trash.", systemImage: "info.circle")
                     .font(.callout).foregroundStyle(.secondary)
             }
             if !destructive.isEmpty {
