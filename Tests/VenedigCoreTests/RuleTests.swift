@@ -166,3 +166,17 @@ extension RuleTests {
         #expect(findings.count == 1)
     }
 }
+
+extension RuleTests {
+    @Test func xcodeCachesLeaveAssistantModelsUnselected() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("C/clang/ModuleCache/a.pcm", under: fx.tmp.deletingLastPathComponent(), bytes: 3000)
+        try fx.file("Library/Developer/Xcode/CodingAssistant/model.bin", bytes: 3000)
+        try fx.file("Library/Developer/Xcode/Products/App.app/x", bytes: 3000)
+        let findings = try await XcodeCachesRule().scan(fx.context)
+        #expect(findings.count == 3)
+        #expect(findings.first { $0.name == "Clang module cache" }?.selectedByDefault == true)
+        let models = try #require(findings.first { $0.name == "Coding assistant models" })
+        #expect(!models.selectedByDefault && models.risk == .review)
+    }
+}

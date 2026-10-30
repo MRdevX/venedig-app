@@ -5,6 +5,7 @@ public enum RuleCatalog {
         XcodeDerivedDataRule(),
         XcodeArchivesRule(),
         XcodeDeviceSupportRule(),
+        XcodeCachesRule(),
         SimulatorDevicesRule(),
         SimulatorRuntimesRule(),
         SimulatorCachesRule(),
