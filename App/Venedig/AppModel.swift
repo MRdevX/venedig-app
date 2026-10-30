@@ -98,6 +98,7 @@ final class AppModel {
     func refreshStatus() {
         volume = try? VolumeInfo.current()
         fdaStatus = FullDiskAccess.status()
+        if fdaStatus == .granted { showFDASheet = false }
     }
 
     func openFullDiskAccessSettings() {

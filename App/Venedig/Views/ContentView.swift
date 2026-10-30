@@ -40,6 +40,7 @@ struct ContentView: View {
                 Button { model.showUndo = true } label: { Label("Undo History", systemImage: "arrow.uturn.backward.circle") }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refreshStatus() }
         .sheet(isPresented: $model.showFDASheet) { FullDiskAccessSheet() }
         .sheet(isPresented: $model.showCleanSheet) { CleanSheet() }
         .sheet(isPresented: $model.showUndo) { UndoView() }
@@ -77,18 +78,20 @@ struct SidebarView: View {
                             Text("\(ByteFormat.string(v.purgeableBytes)) purgeable by macOS")
                                 .font(.caption2).foregroundStyle(.tertiary)
                         }
-                        if model.fdaStatus == .denied {
-                            Button {
-                                model.showFDASheet = true
-                            } label: {
-                                Label("Full Disk Access off", systemImage: "exclamationmark.shield")
-                                    .font(.caption)
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(.orange)
-                        }
                     }
                     .padding(.vertical, 4)
+                }
+            }
+            if model.fdaStatus == .denied {
+                Section("Access") {
+                    Button {
+                        model.showFDASheet = true
+                    } label: {
+                        Label("Full Disk Access off", systemImage: "exclamationmark.shield")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.orange)
                 }
             }
         }
