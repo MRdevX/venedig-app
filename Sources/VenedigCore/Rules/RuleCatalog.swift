@@ -14,6 +14,7 @@ public enum RuleCatalog {
         AndroidSDKRule(),
         GradleCachesRule(),
         PackageManagerCachesRule(),
+        SDKManVersionsRule(),
         ClaudeWorktreesRule(),
         BuildArtifactsRule(),
         NodeCompileCacheRule(),

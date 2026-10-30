@@ -238,3 +238,16 @@ extension RuleTests {
         #expect(findings.first { $0.name == "SDK download temp" }.map { $0.selectedByDefault && $0.risk == .safe } == true)
     }
 }
+
+extension RuleTests {
+    @Test func sdkmanSkipsTheCurrentVersion() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file(".sdkman/candidates/java/17.0.20-tem/bin/java", bytes: 2000)
+        try fx.file(".sdkman/candidates/java/21.0.13-tem/bin/java", bytes: 2000)
+        try FileManager.default.createSymbolicLink(atPath: fx.home.appending(path: ".sdkman/candidates/java/current").path, withDestinationPath: fx.home.appending(path: ".sdkman/candidates/java/21.0.13-tem").path)
+        let findings = try await SDKManVersionsRule().scan(fx.context)
+        #expect(findings.map(\.name) == ["java 17.0.20-tem"])
+        #expect(findings.first?.detail == "Not the current java (21.0.13-tem)")
+        #expect(findings.first?.selectedByDefault == false)
+    }
+}
