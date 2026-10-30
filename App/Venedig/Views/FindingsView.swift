@@ -149,7 +149,12 @@ struct CategoryHeader: View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(RuleCatalog.rules(in: category), id: \.id) { rule in
                 HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "info.circle").foregroundStyle(.secondary).padding(.top, 2)
+                    if let error = model.error(for: rule.id) {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).padding(.top, 2)
+                            .help(error.message)
+                    } else {
+                        Image(systemName: "info.circle").foregroundStyle(.secondary).padding(.top, 2)
+                    }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(rule.name).font(.subheadline.weight(.semibold))
                         Text(rule.explanation).font(.caption).foregroundStyle(.secondary)

@@ -116,6 +116,10 @@ final class AppModel {
         phase = .idle
     }
 
+    var failedRules: Set<RuleID> { Set(errors.map(\.ruleID)) }
+    func error(for id: RuleID) -> RuleError? { errors.first { $0.ruleID == id } }
+    var errorsSuggestFullDiskAccess: Bool { errors.contains(where: \.looksLikePermissionDenied) }
+
     var ruleTotal: Int { RuleCatalog.all.count }
     var rulesDone: Int { finishedRules.count }
     var hasScanned: Bool { lastScan != nil }
@@ -212,5 +216,12 @@ final class AppModel {
         var error: NSDictionary?
         script?.executeAndReturnError(&error)
         refreshStatus()
+    }
+}
+
+private extension RuleError {
+    var looksLikePermissionDenied: Bool {
+        let m = message.lowercased()
+        return m.contains("permission") || m.contains("not permitted") || m.contains("eperm") || m.contains("eacces")
     }
 }

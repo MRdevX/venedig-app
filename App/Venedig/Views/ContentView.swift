@@ -3,6 +3,7 @@ import VenedigCore
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
+    @State private var showErrors = false
 
     var body: some View {
         @Bindable var model = model
@@ -23,6 +24,13 @@ struct ContentView: View {
                 }
             }
             ToolbarItemGroup(placement: .primaryAction) {
+                if !model.errors.isEmpty {
+                    Button { showErrors = true } label: {
+                        Label("\(model.errors.count) rules failed", systemImage: "exclamationmark.triangle")
+                    }
+                    .foregroundStyle(.orange)
+                    .popover(isPresented: $showErrors) { ScanErrorsPopover() }
+                }
                 if model.phase == .scanning {
                     Button { model.cancelScan() } label: { Label("Stop", systemImage: "stop.fill") }
                 } else {
