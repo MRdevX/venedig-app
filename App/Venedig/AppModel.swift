@@ -19,6 +19,9 @@ final class AppModel {
     var freedSinceScan: Int64 = 0
 
     var selectedCategory: JunkCategory?
+    var searchText = ""
+    var riskFilter: Risk?
+    var selectedOnly = false
     var cleanMode: CleanMode = .trash
     var showCleanSheet = false
     var showUndo = false
@@ -129,6 +132,22 @@ final class AppModel {
         return findings.filter { $0.category == category }
     }
 
+    var isFiltering: Bool { !searchText.isEmpty || riskFilter != nil || selectedOnly }
+
+    func clearFilters() {
+        searchText = ""
+        riskFilter = nil
+        selectedOnly = false
+    }
+
+    func visibleFindings(in category: JunkCategory?) -> [Finding] {
+        findings(in: category).filter { f in
+            (searchText.isEmpty || f.name.localizedCaseInsensitiveContains(searchText) || f.detail.localizedCaseInsensitiveContains(searchText) || f.url.path.localizedCaseInsensitiveContains(searchText))
+                && (riskFilter == nil || f.risk == riskFilter)
+                && (!selectedOnly || selected.contains(f.id))
+        }
+    }
+
     func bytes(in category: JunkCategory?) -> Int64 {
         findings(in: category).reduce(0) { $0 + $1.bytes }
     }
@@ -151,15 +170,15 @@ final class AppModel {
     }
 
     func selectAllSafe(in category: JunkCategory?) {
-        for f in findings(in: category) where f.risk != .destructive { selected.insert(f.id) }
+        for f in visibleFindings(in: category) where f.risk != .destructive { selected.insert(f.id) }
     }
 
     func selectRecommended(in category: JunkCategory?) {
-        for f in findings(in: category) { setSelected(f.id, f.selectedByDefault) }
+        for f in visibleFindings(in: category) { setSelected(f.id, f.selectedByDefault) }
     }
 
     func deselectAll(in category: JunkCategory?) {
-        for f in findings(in: category) { selected.remove(f.id) }
+        for f in visibleFindings(in: category) { selected.remove(f.id) }
     }
 
     func exclude(_ f: Finding) {

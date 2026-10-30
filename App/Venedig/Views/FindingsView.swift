@@ -8,9 +8,10 @@ struct FindingsView: View {
     @State private var sortOrder = [KeyPathComparator(\Finding.bytes, order: .reverse)]
     @State private var tableSelection = Set<Finding.ID>()
 
-    private var rows: [Finding] { model.findings(in: category).sorted(using: sortOrder) }
+    private var rows: [Finding] { model.visibleFindings(in: category).sorted(using: sortOrder) }
 
     var body: some View {
+        @Bindable var model = model
         VStack(spacing: 0) {
             if let category {
                 CategoryHeader(category: category)
@@ -23,14 +24,37 @@ struct FindingsView: View {
         }
         .navigationTitle(category?.title ?? "All junk")
         .navigationSubtitle(subtitle)
+        .searchable(text: $model.searchText, placement: .toolbar, prompt: "Name, detail or path")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Picker("Risk", selection: $model.riskFilter) {
+                        Text("Any risk").tag(Optional<Risk>.none)
+                        Text("Safe").tag(Optional(Risk.safe))
+                        Text("Review").tag(Optional(Risk.review))
+                        Text("Careful").tag(Optional(Risk.destructive))
+                    }
+                    .pickerStyle(.inline)
+                    Toggle("Selected only", isOn: $model.selectedOnly)
+                    if model.isFiltering {
+                        Divider()
+                        Button("Clear Filters") { model.clearFilters() }
+                    }
+                } label: {
+                    Label("Filter", systemImage: model.isFiltering ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                }
+                .help("Filter findings by risk or selection")
+            }
+        }
     }
 
-    private enum EmptyState { case neverScanned, scanning, nothingFound, allClean }
+    private enum EmptyState { case neverScanned, scanning, nothingFound, allClean, noMatches }
 
     private var emptyState: some View {
         let state: EmptyState = switch true {
         case model.phase == .scanning: .scanning
         case !model.hasScanned: .neverScanned
+        case !model.findings(in: category).isEmpty: .noMatches
         case model.freedSinceScan > 0 && model.findings.isEmpty: .allClean
         default: .nothingFound
         }
@@ -55,6 +79,14 @@ struct FindingsView: View {
                     Label("All clean", systemImage: "sparkles")
                 } description: {
                     Text("Freed \(ByteFormat.string(model.freedSinceScan)) this session.")
+                }
+            case .noMatches:
+                ContentUnavailableView {
+                    Label("No matches", systemImage: "line.3.horizontal.decrease.circle")
+                } description: {
+                    Text("No finding matches the current search or filter.")
+                } actions: {
+                    Button("Clear Filters") { model.clearFilters() }
                 }
             case .nothingFound:
                 ContentUnavailableView {
