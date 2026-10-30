@@ -180,3 +180,14 @@ extension RuleTests {
         #expect(!models.selectedByDefault && models.risk == .review)
     }
 }
+
+extension RuleTests {
+    @Test func browserCachesNamedPerBrowser() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Caches/Google/Chrome/Default/Cache/data_0", bytes: 5000)
+        try fx.file("Library/Caches/BraveSoftware/Brave-Browser/Default/Cache/data_0", bytes: 5000)
+        let findings = try await BrowserCachesRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["Chrome cache", "Brave cache"])
+        #expect(findings.allSatisfy { $0.selectedByDefault && $0.risk == .safe })
+    }
+}
