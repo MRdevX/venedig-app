@@ -8,3 +8,4 @@ Template: `_template.md`. Process: skill `house-decision`.
 | [DR-0001](0001-native-swift-app-without-sandbox.md) | Build Venedig as a native Swift app without the App Sandbox | accepted | 2026-10-30 |
 | [DR-0002](0002-trash-by-default-with-undo-log.md) | Removals go to the Trash by default and are logged for undo | accepted | 2026-10-30 |
 | [DR-0003](0003-rule-toggles-live-in-app-settings.md) | Rule toggles live in app settings, not in the engine | accepted | 2026-10-30 |
+| [DR-0004](0004-six-plain-language-panes.md) | Group findings into six plain-language panes, not by tool | accepted | 2026-10-30 |

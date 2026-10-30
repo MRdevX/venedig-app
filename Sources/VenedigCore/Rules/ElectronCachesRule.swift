@@ -3,7 +3,7 @@ import Foundation
 public struct ElectronCachesRule: CleanupRule {
     public let id: RuleID = "electron-caches"
     public let name = "Electron app caches"
-    public let category = JunkCategory.appLeftovers
+    public let category = JunkCategory.caches
     public let risk = Risk.safe
     public let explanation = "Chromium-based desktop apps (Cursor, VS Code, Linear, Slack, Claude, Notion…) keep HTTP, compiled-script and GPU caches in Application Support. Rebuilt on the next launch. Only cleaned while the app is not running."
 

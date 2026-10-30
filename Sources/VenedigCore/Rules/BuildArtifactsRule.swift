@@ -4,7 +4,7 @@ import Foundation
 public struct BuildArtifactsRule: CleanupRule {
     public let id: RuleID = "build-artifacts"
     public let name = "Project build artifacts"
-    public let category = JunkCategory.buildArtifacts
+    public let category = JunkCategory.developer
     public let risk = Risk.review
     public let explanation = "node_modules, .next, .build, target, Pods and similar folders in your project roots. Restored by the project's install or build command. Folders in projects untouched for a month are preselected."
     public var staleAfterDays = 30

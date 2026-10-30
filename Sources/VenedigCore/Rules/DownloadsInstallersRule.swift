@@ -3,7 +3,7 @@ import Foundation
 public struct DownloadsInstallersRule: CleanupRule {
     public let id: RuleID = "downloads-installers"
     public let name = "Installers in Downloads"
-    public let category = JunkCategory.appLeftovers
+    public let category = JunkCategory.downloads
     public let risk = Risk.review
     public let explanation = "Disk images, packages and app archives in ~/Downloads. An installer whose app is already in Applications is preselected once it is a day old; the rest are listed for review."
 

@@ -3,7 +3,7 @@ import Foundation
 public struct SimulatorCachesRule: CleanupRule {
     public let id: RuleID = "simulator-caches"
     public let name = "Simulator caches"
-    public let category = JunkCategory.simulators
+    public let category = JunkCategory.developer
     public let risk = Risk.safe
     public let explanation = "CoreSimulator's dyld and temp caches. Rebuilt on the next simulator boot."
 

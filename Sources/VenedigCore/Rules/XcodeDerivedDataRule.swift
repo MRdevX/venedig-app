@@ -3,7 +3,7 @@ import Foundation
 public struct XcodeDerivedDataRule: CleanupRule {
     public let id: RuleID = "xcode-derived-data"
     public let name = "Xcode DerivedData"
-    public let category = JunkCategory.xcode
+    public let category = JunkCategory.developer
     public let risk = Risk.safe
     public let explanation = "Intermediate build products, indexes and module caches. Xcode recreates them on the next build; the only cost is a slower first build per project."
 

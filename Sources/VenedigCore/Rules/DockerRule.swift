@@ -3,7 +3,7 @@ import Foundation
 public struct DockerRule: CleanupRule {
     public let id: RuleID = "docker-reclaimable"
     public let name = "Docker reclaimable space"
-    public let category = JunkCategory.appLeftovers
+    public let category = JunkCategory.developer
     public let risk = Risk.review
     public let explanation = "What `docker system df` reports as reclaimable: the build cache is preselected, unused images are listed for review because pulling them again costs time, and unused volumes are never preselected because they can hold data."
 

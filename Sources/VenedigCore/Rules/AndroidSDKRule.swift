@@ -3,7 +3,7 @@ import Foundation
 public struct AndroidSDKRule: CleanupRule {
     public let id: RuleID = "android-sdk-versions"
     public let name = "Android SDK versions"
-    public let category = JunkCategory.android
+    public let category = JunkCategory.developer
     public let risk = Risk.review
     public let explanation = "Build-tools, platforms and NDK releases older than the newest installed one, API sources, and SDK download leftovers. Older releases are listed for review because a project may still pin them; download leftovers and caches are preselected."
 

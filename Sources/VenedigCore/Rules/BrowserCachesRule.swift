@@ -3,7 +3,7 @@ import Foundation
 public struct BrowserCachesRule: CleanupRule {
     public let id: RuleID = "browser-caches"
     public let name = "Browser caches"
-    public let category = JunkCategory.appLeftovers
+    public let category = JunkCategory.caches
     public let risk = Risk.safe
     public let explanation = "HTTP and code caches of Chrome, Brave, Edge, Vivaldi, Arc, Chromium and Firefox in ~/Library/Caches. Pages load from the network again once; sign-ins and history are not touched. Only cleaned while that browser is not running."
 

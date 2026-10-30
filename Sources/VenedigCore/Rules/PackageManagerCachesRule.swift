@@ -3,7 +3,7 @@ import Foundation
 public struct PackageManagerCachesRule: CleanupRule {
     public let id: RuleID = "package-manager-caches"
     public let name = "Package manager caches"
-    public let category = JunkCategory.packageCaches
+    public let category = JunkCategory.caches
     public let risk = Risk.safe
     public let explanation = "Download caches of npm, pnpm, yarn, pip, uv, SwiftPM, CocoaPods, Maven and Homebrew. Everything is re-fetched on demand. pnpm's content store is hard-linked into node_modules, so removing it does not break installed projects."
 

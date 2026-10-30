@@ -3,7 +3,7 @@ import Foundation
 public struct GradleCachesRule: CleanupRule {
     public let id: RuleID = "gradle-caches"
     public let name = "Gradle caches"
-    public let category = JunkCategory.packageCaches
+    public let category = JunkCategory.developer
     public let risk = Risk.safe
     public let explanation = "Downloaded dependencies, transformed artifacts and daemon logs. Gradle re-downloads what the next build needs. Old wrapper distributions are preselected; the newest is kept."
 

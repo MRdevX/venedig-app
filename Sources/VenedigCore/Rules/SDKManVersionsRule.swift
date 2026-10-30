@@ -3,7 +3,7 @@ import Foundation
 public struct SDKManVersionsRule: CleanupRule {
     public let id: RuleID = "sdkman-versions"
     public let name = "SDKMAN unused versions"
-    public let category = JunkCategory.packageCaches
+    public let category = JunkCategory.developer
     public let risk = Risk.review
     public let explanation = "SDK versions installed by SDKMAN that are not the current one for their candidate (java, gradle, kotlin…). Listed for review because a project's .sdkmanrc may still pin one."
 
