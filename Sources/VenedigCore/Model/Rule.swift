@@ -57,6 +57,7 @@ public struct Paths: Sendable {
 
     public var library: URL { home.appending(path: "Library", directoryHint: .isDirectory) }
     public var caches: URL { library.appending(path: "Caches", directoryHint: .isDirectory) }
+    public var logs: URL { library.appending(path: "Logs", directoryHint: .isDirectory) }
     public var applicationSupport: URL { library.appending(path: "Application Support", directoryHint: .isDirectory) }
     public var developer: URL { library.appending(path: "Developer", directoryHint: .isDirectory) }
     public var xcode: URL { developer.appending(path: "Xcode", directoryHint: .isDirectory) }

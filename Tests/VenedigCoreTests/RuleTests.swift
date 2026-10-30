@@ -211,3 +211,16 @@ extension RuleTests {
         #expect(Set(findings.map(\.name)) == ["com.example.App", "lineardesktop updater downloads"])
     }
 }
+
+extension RuleTests {
+    @Test func jetBrainsCachesAreNeverPreselected() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Caches/Google/AndroidStudio2026.1/index/x", bytes: 5000)
+        try fx.file("Library/Caches/JetBrains/IntelliJIdea2025.2/caches/y", bytes: 5000)
+        try fx.file("Library/Logs/Google/AndroidStudio2026.1/idea.log", bytes: 5000)
+        try fx.file("Library/Caches/Google/Chrome/Default/Cache/z", bytes: 5000)
+        let findings = try await JetBrainsCachesRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["AndroidStudio2026.1 caches", "IntelliJIdea2025.2 caches", "AndroidStudio2026.1 logs"])
+        #expect(findings.allSatisfy { !$0.selectedByDefault && $0.risk == .review })
+    }
+}
