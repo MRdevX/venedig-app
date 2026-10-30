@@ -6,7 +6,6 @@ struct FindingsView: View {
     let category: JunkCategory?
 
     @State private var sortOrder = [KeyPathComparator(\Finding.bytes, order: .reverse)]
-    @State private var tableSelection = Set<Finding.ID>()
 
     private var rows: [Finding] { model.visibleFindings(in: category).sorted(using: sortOrder) }
 
@@ -107,9 +106,10 @@ struct FindingsView: View {
     }
 
     private var table: some View {
-        Table(rows, selection: $tableSelection, sortOrder: $sortOrder) {
+        @Bindable var model = model
+        return Table(rows, selection: $model.highlighted, sortOrder: $sortOrder) {
             TableColumn("") { f in
-                Toggle("", isOn: Binding(get: { model.isSelected(f.id) }, set: { model.setSelected(f.id, $0) }))
+                Toggle("Select \(f.name)", isOn: Binding(get: { model.isSelected(f.id) }, set: { model.setSelected(f.id, $0) }))
                     .labelsHidden()
                     .toggleStyle(.checkbox)
             }
@@ -122,16 +122,28 @@ struct FindingsView: View {
                     if f.risk == .destructive {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                             .help("Has uncommitted work or is not easily recreated")
+                            .accessibilityLabel("Contains uncommitted work or is hard to recreate")
                     }
                 }
                 .help(f.url.path)
             }
             .width(min: 180, ideal: 260)
 
+            TableColumn("Rule", value: \.ruleName) { f in
+                Text(f.ruleName).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .width(min: 100, ideal: 150)
+
             TableColumn("Size", value: \.bytes) { f in
                 Text(ByteFormat.string(f.bytes)).monospacedDigit()
             }
             .width(90)
+            .alignment(.trailing)
+
+            TableColumn("Items", value: \.itemCount) { f in
+                Text(f.itemCount.formatted()).monospacedDigit().foregroundStyle(.secondary)
+            }
+            .width(70)
             .alignment(.trailing)
 
             TableColumn("Last used", value: \.sortableLastUsed) { f in
@@ -140,7 +152,7 @@ struct FindingsView: View {
             }
             .width(110)
 
-            TableColumn("Risk", value: \.risk.rawValue) { f in
+            TableColumn("Risk", value: \.risk) { f in
                 RiskBadge(risk: f.risk)
             }
             .width(80)
@@ -166,11 +178,16 @@ struct FindingsView: View {
         } primaryAction: { ids in
             if let f = rows.first(where: { ids.contains($0.id) }) { model.reveal(f) }
         }
+        .onKeyPress(.space) {
+            model.toggleSelection(model.highlighted)
+            return .handled
+        }
     }
 }
 
 private extension Finding {
     var sortableLastUsed: Date { lastUsed ?? .distantPast }
+    var ruleName: String { RuleCatalog.rule(ruleID)?.name ?? ruleID.rawValue }
 }
 
 struct CategoryHeader: View {
@@ -220,6 +237,7 @@ struct RiskBadge: View {
             .padding(.horizontal, 6).padding(.vertical, 2)
             .background(color.opacity(0.18), in: Capsule())
             .foregroundStyle(color)
+            .accessibilityLabel("Risk: \(label)")
     }
     private var label: String {
         switch risk { case .safe: "Safe"; case .review: "Review"; case .destructive: "Careful" }

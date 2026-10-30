@@ -18,7 +18,10 @@ final class AppModel {
     var scanDuration: TimeInterval?
     var freedSinceScan: Int64 = 0
 
-    var selectedCategory: JunkCategory?
+    var selectedCategory: JunkCategory? {
+        didSet { highlighted = [] }
+    }
+    var highlighted: Set<Finding.ID> = []
     var searchText = ""
     var riskFilter: Risk?
     var selectedOnly = false
@@ -167,6 +170,12 @@ final class AppModel {
 
     func setSelected(_ id: Finding.ID, _ on: Bool) {
         if on { selected.insert(id) } else { selected.remove(id) }
+    }
+
+    func toggleSelection(_ ids: Set<Finding.ID>) {
+        guard !ids.isEmpty else { return }
+        let allOn = ids.allSatisfy(selected.contains)
+        for id in ids { setSelected(id, !allOn) }
     }
 
     func selectAllSafe(in category: JunkCategory?) {
