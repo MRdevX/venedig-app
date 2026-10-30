@@ -24,12 +24,25 @@ public extension CleanupRule {
 public struct Paths: Sendable {
     public let home: URL
     public let tmpDir: URL
+    public let systemTmp: URL
     public let projectRoots: [URL]
+    public let applicationFolders: [URL]
 
-    public init(home: URL, tmpDir: URL, projectRoots: [URL]) {
+    public init(
+        home: URL,
+        tmpDir: URL,
+        projectRoots: [URL],
+        systemTmp: URL = URL(fileURLWithPath: "/private/tmp", isDirectory: true),
+        applicationFolders: [URL]? = nil
+    ) {
         self.home = home
         self.tmpDir = tmpDir
+        self.systemTmp = systemTmp
         self.projectRoots = projectRoots
+        self.applicationFolders = applicationFolders ?? [
+            URL(fileURLWithPath: "/Applications", isDirectory: true),
+            home.appending(path: "Applications", directoryHint: .isDirectory),
+        ]
     }
 
     public static func current(projectRoots: [URL]? = nil) -> Paths {
@@ -51,6 +64,7 @@ public struct Paths: Sendable {
     public var androidSDK: URL { library.appending(path: "Android/sdk", directoryHint: .isDirectory) }
     public var androidHome: URL { home.appending(path: ".android", directoryHint: .isDirectory) }
     public var gradle: URL { home.appending(path: ".gradle", directoryHint: .isDirectory) }
+    public var downloads: URL { home.appending(path: "Downloads", directoryHint: .isDirectory) }
     // `$TMPDIR` is `.../T/`; its siblings `C` (caches) and `X` (code-sign clones) live next to it.
     public var tmpSibling: (String) -> URL {
         { name in tmpDir.deletingLastPathComponent().appending(path: name, directoryHint: .isDirectory) }

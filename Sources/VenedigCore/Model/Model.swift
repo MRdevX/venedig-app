@@ -150,3 +150,15 @@ public enum ByteFormat {
     }()
     public static func string(_ bytes: Int64) -> String { formatter.string(fromByteCount: bytes) }
 }
+
+public enum ByteParse {
+    private static let units: [(String, Double)] = [("TB", 1e12), ("GB", 1e9), ("MB", 1e6), ("KB", 1e3), ("B", 1)]
+
+    public static func bytes(_ text: String) -> Int64? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces).uppercased()
+        guard let unit = units.first(where: { trimmed.hasSuffix($0.0) }) else { return nil }
+        let number = trimmed.dropLast(unit.0.count).trimmingCharacters(in: .whitespaces)
+        guard let value = Double(number) else { return nil }
+        return Int64((value * unit.1).rounded())
+    }
+}

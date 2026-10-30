@@ -5,17 +5,21 @@ struct Fixture {
     let root: URL
     let home: URL
     let tmp: URL
+    let systemTmp: URL
+    let applications: URL
     let develop: URL
 
     init() throws {
         root = URL(fileURLWithPath: NSTemporaryDirectory()).resolvingSymlinksInPath().appending(path: "venedig-test-\(UUID().uuidString)", directoryHint: .isDirectory)
         home = root.appending(path: "home", directoryHint: .isDirectory)
         tmp = root.appending(path: "var/folders/ab/xyz/T", directoryHint: .isDirectory)
+        systemTmp = root.appending(path: "tmp", directoryHint: .isDirectory)
+        applications = root.appending(path: "Applications", directoryHint: .isDirectory)
         develop = home.appending(path: "Develop", directoryHint: .isDirectory)
-        for d in [home, tmp, develop] { try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
+        for d in [home, tmp, systemTmp, applications, develop] { try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
     }
 
-    var paths: Paths { Paths(home: home, tmpDir: tmp, projectRoots: [develop]) }
+    var paths: Paths { Paths(home: home, tmpDir: tmp, projectRoots: [develop], systemTmp: systemTmp, applicationFolders: [applications]) }
     var context: ScanContext { ScanContext(paths: paths) }
 
     @discardableResult
