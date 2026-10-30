@@ -263,6 +263,33 @@ final class AppModel {
         }
     }
 
+    @discardableResult
+    func restore(_ entries: [UndoEntry]) -> [UndoEntry] {
+        var restored: [UndoEntry] = []
+        var failures: [String] = []
+        for e in entries where e.canRestore {
+            do { try Undo.restore(e); restored.append(e) } catch { failures.append("\(e.name): \(error.localizedDescription)") }
+        }
+        if !failures.isEmpty {
+            alert = AppAlert(title: "Some items could not be restored", message: failures.joined(separator: "\n"))
+        }
+        refreshStatus()
+        return restored
+    }
+
+    func undoLastClean() {
+        guard let report = lastClean, let log = report.undoLog,
+              let session = Undo.sessions(paths: paths).first(where: { $0.log == log }) else { return }
+        let restoredPaths = Set(restore(session.entries).map(\.original.path))
+        for item in report.items where restoredPaths.contains(item.finding.url.path) {
+            findings.append(item.finding)
+            if item.finding.selectedByDefault { selected.insert(item.finding.id) }
+            freedSinceScan -= item.finding.bytes
+        }
+        findings.sort { $0.bytes > $1.bytes }
+        lastClean = nil
+    }
+
     func showTrash() {
         let trash = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".Trash")
         NSWorkspace.shared.open(trash)

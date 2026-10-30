@@ -147,6 +147,7 @@ struct CleanSheet: View {
                 if report.trashedBytes > 0 {
                     Button("Show Trash") { model.showTrash() }
                     Button("Empty Trash") { confirmEmptyTrash = true }
+                    Button("Undo This Clean") { model.undoLastClean(); dismiss() }
                 }
                 Spacer()
                 Button("Done") { model.lastClean = nil; dismiss() }.keyboardShortcut(.defaultAction)
@@ -158,53 +159,56 @@ struct CleanSheet: View {
 struct UndoView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var entries: [UndoEntry] = []
-    @State private var error: String?
+    @State private var sessions: [UndoSession] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Undo history").font(.title2.weight(.semibold))
             Text("Items moved to the Trash by Venedig can be restored until the Trash is emptied.")
                 .foregroundStyle(.secondary)
-            if entries.isEmpty {
+            if sessions.isEmpty {
                 ContentUnavailableView("No history", systemImage: "clock.arrow.circlepath")
                     .frame(height: 200)
             } else {
-                List(entries) { e in
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(e.name)
-                            Text(e.original.path).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                List(sessions) { session in
+                    Section {
+                        ForEach(session.entries) { e in
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(e.name)
+                                    Text(e.original.path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                                }
+                                Spacer()
+                                Text(ByteFormat.string(e.bytes)).monospacedDigit().foregroundStyle(.secondary)
+                                if e.canRestore {
+                                    Button("Restore") { model.restore([e]); reload() }
+                                } else {
+                                    Text(e.trashed == nil ? "Deleted" : "Gone").font(.caption).foregroundStyle(.tertiary)
+                                }
+                            }
                         }
-                        Spacer()
-                        Text(ByteFormat.string(e.bytes)).monospacedDigit().foregroundStyle(.secondary)
-                        Text(e.date, style: .relative).font(.caption).foregroundStyle(.tertiary)
-                        if e.canRestore {
-                            Button("Restore") { restore(e) }
-                        } else {
-                            Text(e.trashed == nil ? "Deleted" : "Gone").font(.caption).foregroundStyle(.tertiary)
+                    } header: {
+                        HStack {
+                            Text(session.date.formatted(date: .abbreviated, time: .shortened))
+                            Text(ByteFormat.string(session.bytes)).monospacedDigit().foregroundStyle(.secondary)
+                            Spacer()
+                            if session.entries.contains(where: \.canRestore) {
+                                Button("Restore all") { model.restore(session.entries); reload() }
+                                    .controlSize(.small)
+                            }
                         }
                     }
                 }
                 .frame(minHeight: 260)
             }
-            if let error { Text(error).foregroundStyle(.red).font(.callout) }
             HStack { Spacer(); Button("Close") { dismiss() }.keyboardShortcut(.cancelAction) }
         }
         .padding(24)
         .frame(width: 640)
-        .onAppear { entries = Undo.entries(paths: model.paths) }
+        .onAppear(perform: reload)
     }
 
-    private func restore(_ e: UndoEntry) {
-        do {
-            try Undo.restore(e)
-            entries = Undo.entries(paths: model.paths)
-            model.refreshStatus()
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
+    private func reload() { sessions = Undo.sessions(paths: model.paths) }
 }
 
 struct SettingsView: View {
