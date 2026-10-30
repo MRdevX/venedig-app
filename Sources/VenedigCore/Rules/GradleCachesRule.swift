@@ -25,6 +25,7 @@ public struct GradleCachesRule: CleanupRule {
     }
 
     public func preflight(_ finding: Finding, _ ctx: CleanContext) async -> String? {
-        ctx.processes.isRunning("GradleDaemon") || ctx.processes.isRunning("java") && finding.name.contains("dependency") ? "A Gradle daemon is running; stop it with `gradle --stop`" : nil
+        let blocked = ctx.processes.isRunning("GradleDaemon") || (ctx.processes.isRunning("java") && finding.name.contains("dependency"))
+        return blocked ? "A Gradle daemon is running; stop it with `gradle --stop`" : nil
     }
 }
