@@ -9,7 +9,7 @@ struct FullDiskAccessSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             Label("Full Disk Access is off", systemImage: "lock.shield")
                 .font(.title2.weight(.semibold))
-            Text("macOS hides parts of your Library (Mail, Messages, Safari, the Trash) from apps without Full Disk Access. Venedig can still find developer junk without it, but a few locations will be skipped and sizes may be lower than reality.")
+            Text("macOS hides parts of your Library (Mail, Messages, Safari, the Trash) from apps without Full Disk Access. Venedig can still find most junk without it, but a few locations will be skipped and sizes may be lower than reality.")
                 .fixedSize(horizontal: false, vertical: true)
             Text("Enable it in System Settings → Privacy & Security → Full Disk Access, then relaunch Venedig.")
                 .foregroundStyle(.secondary)
@@ -36,35 +36,16 @@ struct FullDiskAccessSheet: View {
 struct CleanSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var confirmEmptyTrash = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if let report = model.lastClean {
-                result(report)
-            } else if model.phase == .cleaning {
-                progress
-            } else {
-                confirm
-            }
-        }
-        .padding(24)
-        .frame(width: 560)
-        .interactiveDismissDisabled(model.phase == .cleaning)
-        .confirmationDialog("Empty the Trash?", isPresented: $confirmEmptyTrash) {
-            Button("Empty Trash", role: .destructive) { model.emptyTrash() }
-        } message: {
-            Text("This removes everything in the Trash, not only what Venedig moved there. It cannot be undone.")
-        }
-    }
-
-    private var confirm: some View {
         let items = model.selectedFindings
+        let review = items.filter { !$0.selectedByDefault }
         let destructive = items.filter { $0.risk == .destructive }
-        return Group {
-            Text(model.cleanMode == .trash ? "Move \(items.count) items to the Trash?" : "Permanently delete \(items.count) items?")
+        VStack(alignment: .leading, spacing: 16) {
+            Text(model.cleanMode == .trash ? "Move \(ByteFormat.string(model.selectedBytes)) to the Trash?" : "Permanently delete \(ByteFormat.string(model.selectedBytes))?")
                 .font(.title2.weight(.semibold))
-            Text("\(ByteFormat.string(model.selectedBytes)) in total.")
+            Text("\(items.count) items across \(model.selectedByRule.count) checks.")
+                .foregroundStyle(.secondary)
             List(model.selectedByRule) { group in
                 Section {
                     ForEach(group.findings) { f in
@@ -77,13 +58,17 @@ struct CleanSheet: View {
                 } header: {
                     HStack {
                         Text(group.rule.name)
-                        RiskBadge(risk: group.risk)
+                        Text(group.risk.verdict).font(.caption).foregroundStyle(group.risk.verdictColor)
                         Spacer()
                         Text(ByteFormat.string(group.bytes)).monospacedDigit()
                     }
                 }
             }
             .frame(height: 240)
+            if !review.isEmpty {
+                Label("\(review.count) of these were not preselected. You chose them, so make sure you no longer need them.", systemImage: "hand.raised")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
             if model.selectedCommandCount > 0 {
                 Label("\(model.selectedCommandCount) items are removed by their own tool (simctl, brew, docker) and cannot go to the Trash.", systemImage: "info.circle")
                     .font(.callout).foregroundStyle(.secondary)
@@ -104,59 +89,8 @@ struct CleanSheet: View {
                     .keyboardShortcut(.defaultAction)
             }
         }
-    }
-
-    private var progress: some View {
-        Group {
-            Text("Cleaning…").font(.title2.weight(.semibold))
-            ProgressView(value: Double(model.cleanDone), total: Double(max(1, model.cleanTotal)))
-            Text(model.cleanCurrent ?? "")
-                .foregroundStyle(.secondary).lineLimit(1)
-            HStack {
-                Spacer()
-                Button("Cancel") { model.cancelClean() }
-            }
-        }
-    }
-
-    private func result(_ report: CleanReport) -> some View {
-        Group {
-            Label("Freed \(ByteFormat.string(report.freedBytes))", systemImage: "checkmark.circle.fill")
-                .font(.title2.weight(.semibold)).foregroundStyle(.green)
-            if report.trashedBytes > 0 {
-                Text("\(ByteFormat.string(report.trashedBytes)) is now in the Trash. Available space: \(ByteFormat.string(report.freeBefore)) → \(ByteFormat.string(report.freeAfter)); it grows further once the Trash is emptied.")
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text("Available space: \(ByteFormat.string(report.freeBefore)) → \(ByteFormat.string(report.freeAfter))")
-            }
-            if !report.skipped.isEmpty {
-                DisclosureGroup("\(report.skipped.count) skipped") {
-                    ForEach(report.skipped, id: \.finding.id) { r in
-                        if case .skipped(let why) = r.outcome {
-                            Text("\(r.finding.name): \(why)").font(.callout).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
-            if !report.failed.isEmpty {
-                DisclosureGroup("\(report.failed.count) failed") {
-                    ForEach(report.failed, id: \.finding.id) { r in
-                        if case .failed(let why) = r.outcome {
-                            Text("\(r.finding.name): \(why)").font(.callout).foregroundStyle(.red)
-                        }
-                    }
-                }
-            }
-            HStack {
-                if report.trashedBytes > 0 {
-                    Button("Show Trash") { model.showTrash() }
-                    Button("Empty Trash") { confirmEmptyTrash = true }
-                    Button("Undo This Clean") { model.undoLastClean(); dismiss() }
-                }
-                Spacer()
-                Button("Done") { model.lastClean = nil; dismiss() }.keyboardShortcut(.defaultAction)
-            }
-        }
+        .padding(24)
+        .frame(width: 560)
     }
 }
 
