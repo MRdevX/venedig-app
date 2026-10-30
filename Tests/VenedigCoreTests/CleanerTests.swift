@@ -79,3 +79,20 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: target.path))
     }
 }
+
+extension CleanerTests {
+    @Test func eachCleanIsItsOwnUndoSession() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Caches/com.a.ShipIt/a", bytes: 1000)
+        try fx.file("Library/Caches/com.b.ShipIt/b", bytes: 1000)
+        let findings = try await ElectronUpdaterLeftoversRule().scan(fx.context)
+        let cleaner = Cleaner(context: CleanContext(paths: fx.paths, dryRun: false))
+        let first = await cleaner.clean([findings[0]], mode: .permanent)
+        let second = await cleaner.clean([findings[1]], mode: .permanent)
+        let sessions = Undo.sessions(paths: fx.paths)
+        #expect(sessions.count == 2)
+        #expect(sessions.first?.log == second.undoLog)
+        #expect(sessions.last?.log == first.undoLog)
+        #expect(sessions.allSatisfy { s in s.entries.allSatisfy { $0.log == s.log } })
+    }
+}

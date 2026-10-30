@@ -156,8 +156,10 @@ final class UndoLog: @unchecked Sendable {
     static func open(paths: Paths) -> UndoLog? {
         let dir = directory(paths: paths)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
-        let url = dir.appending(path: "clean-\(stamp).jsonl")
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions.insert(.withFractionalSeconds)
+        let stamp = formatter.string(from: Date()).replacingOccurrences(of: ":", with: "-")
+        let url = dir.appending(path: "clean-\(stamp).jsonl").standardizedFileURL
         guard FileManager.default.createFile(atPath: url.path, contents: nil),
               let h = try? FileHandle(forWritingTo: url) else { return nil }
         return UndoLog(url: url, handle: h)
@@ -179,19 +181,20 @@ final class UndoLog: @unchecked Sendable {
 
     func close() { try? handle.close() }
 
-    static func entries(paths: Paths) -> [Entry] {
+    static func entries(paths: Paths) -> [(log: URL, entry: Entry)] {
         let dir = directory(paths: paths)
         let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
         let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
-        return files.filter { $0.pathExtension == "jsonl" }.flatMap { file -> [Entry] in
+        return files.filter { $0.pathExtension == "jsonl" }.flatMap { file -> [(log: URL, entry: Entry)] in
             guard let text = try? String(contentsOf: file, encoding: .utf8) else { return [] }
-            return text.split(separator: "\n").compactMap { try? decoder.decode(Entry.self, from: Data($0.utf8)) }
-        }.sorted { $0.date > $1.date }
+            return text.split(separator: "\n").compactMap { try? decoder.decode(Entry.self, from: Data($0.utf8)) }.map { (log: file.standardizedFileURL, entry: $0) }
+        }.sorted { $0.entry.date > $1.entry.date }
     }
 }
 
 public struct UndoEntry: Sendable, Identifiable {
-    public var id: String { original.path + (trashed?.path ?? "") }
+    public var id: String { log.lastPathComponent + original.path + (trashed?.path ?? "") }
+    public let log: URL
     public let date: Date
     public let original: URL
     public let trashed: URL?
@@ -200,11 +203,25 @@ public struct UndoEntry: Sendable, Identifiable {
     public var canRestore: Bool { trashed.map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
 }
 
+public struct UndoSession: Sendable, Identifiable {
+    public var id: URL { log }
+    public let log: URL
+    public let entries: [UndoEntry]
+    public var date: Date { entries.map(\.date).max() ?? .distantPast }
+    public var bytes: Int64 { entries.reduce(0) { $0 + $1.bytes } }
+}
+
 public enum Undo {
     public static func entries(paths: Paths = .current()) -> [UndoEntry] {
         UndoLog.entries(paths: paths).map {
-            UndoEntry(date: $0.date, original: URL(fileURLWithPath: $0.original), trashed: $0.trashed.map { URL(fileURLWithPath: $0) }, bytes: $0.bytes, name: $0.name)
+            UndoEntry(log: $0.log, date: $0.entry.date, original: URL(fileURLWithPath: $0.entry.original), trashed: $0.entry.trashed.map { URL(fileURLWithPath: $0) }, bytes: $0.entry.bytes, name: $0.entry.name)
         }
+    }
+
+    public static func sessions(paths: Paths = .current()) -> [UndoSession] {
+        Dictionary(grouping: entries(paths: paths), by: \.log)
+            .map { UndoSession(log: $0.key, entries: $0.value) }
+            .sorted { $0.log.lastPathComponent > $1.log.lastPathComponent }
     }
 
     public static func restore(_ entry: UndoEntry) throws {
