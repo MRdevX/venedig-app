@@ -26,6 +26,7 @@ public enum RuleCatalog {
         ElectronCachesRule(),
         JetBrainsCachesRule(),
         DockerRule(),
+        DownloadsInstallersRule(),
         ElectronUpdaterLeftoversRule(),
     ]
 

@@ -251,3 +251,22 @@ extension RuleTests {
         #expect(findings.first?.selectedByDefault == false)
     }
 }
+
+extension RuleTests {
+    @Test func installersPreselectedOnlyWhenAppIsInstalled() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("GitHub Desktop.app/Contents/Info.plist", under: fx.applications, bytes: 100)
+        let zip = try fx.file("Downloads/GitHubDesktop-arm64.zip", bytes: 5000)
+        try fx.touch(zip, daysAgo: 3)
+        let dmg = try fx.file("Downloads/Cursor-darwin-arm64.dmg", bytes: 5000)
+        try fx.touch(dmg, daysAgo: 3)
+        try fx.file("Downloads/photos.zip", bytes: 5000)
+        try fx.file("Downloads/notes.pdf", bytes: 5000)
+        let findings = try await DownloadsInstallersRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["GitHubDesktop-arm64.zip", "Cursor-darwin-arm64.dmg"])
+        let gh = try #require(findings.first { $0.name.hasPrefix("GitHub") })
+        #expect(gh.selectedByDefault && gh.risk == .safe && gh.detail == "Installer for GitHub Desktop, already installed")
+        let cursor = try #require(findings.first { $0.name.hasPrefix("Cursor") })
+        #expect(!cursor.selectedByDefault && cursor.risk == .review)
+    }
+}
