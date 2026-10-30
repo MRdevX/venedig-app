@@ -79,3 +79,61 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: target.path))
     }
 }
+
+extension CleanerTests {
+    @Test func eachCleanIsItsOwnUndoSession() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Caches/com.a.ShipIt/a", bytes: 1000)
+        try fx.file("Library/Caches/com.b.ShipIt/b", bytes: 1000)
+        let findings = try await ElectronUpdaterLeftoversRule().scan(fx.context)
+        let cleaner = Cleaner(context: CleanContext(paths: fx.paths, dryRun: false))
+        let first = await cleaner.clean([findings[0]], mode: .permanent)
+        let second = await cleaner.clean([findings[1]], mode: .permanent)
+        let sessions = Undo.sessions(paths: fx.paths)
+        #expect(sessions.count == 2)
+        #expect(sessions.first?.log == second.undoLog)
+        #expect(sessions.last?.log == first.undoLog)
+        #expect(sessions.allSatisfy { s in s.entries.allSatisfy { $0.log == s.log } })
+    }
+}
+
+extension CleanerTests {
+    final class TaskBox: @unchecked Sendable { var task: Task<CleanReport, Never>? }
+    actor EventLog { var events: [String] = []; func add(_ s: String) { events.append(s) } }
+
+    @Test func cancelledCleanSkipsRemainingItems() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Caches/com.a.ShipIt/a", bytes: 1000)
+        try fx.file("Library/Caches/com.b.ShipIt/b", bytes: 1000)
+        try fx.file("Library/Caches/com.c.ShipIt/c", bytes: 1000)
+        let findings = try await ElectronUpdaterLeftoversRule().scan(fx.context)
+        let cleaner = Cleaner(context: CleanContext(paths: fx.paths, dryRun: true))
+        let box = TaskBox()
+        box.task = Task {
+            await cleaner.clean(findings, mode: .trash) { event in
+                if case .finished = event { box.task?.cancel() }
+            }
+        }
+        let report = await box.task!.value
+        #expect(report.items.count == 3)
+        #expect(report.items[0].outcome == .dryRun)
+        #expect(report.items[1].outcome == .skipped(reason: "Cancelled"))
+        #expect(report.items[2].outcome == .skipped(reason: "Cancelled"))
+    }
+
+    @Test func progressEventsArriveInOrder() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Caches/com.a.ShipIt/a", bytes: 1000)
+        try fx.file("Library/Caches/com.b.ShipIt/b", bytes: 1000)
+        let findings = try await ElectronUpdaterLeftoversRule().scan(fx.context)
+        let cleaner = Cleaner(context: CleanContext(paths: fx.paths, dryRun: true))
+        let log = EventLog()
+        _ = await cleaner.clean(findings, mode: .trash) { event in
+            switch event {
+            case .starting(let f): await log.add("start \(f.name)")
+            case .finished(let r): await log.add("done \(r.finding.name)")
+            }
+        }
+        #expect(await log.events == ["start com.a", "done com.a", "start com.b", "done com.b"])
+    }
+}

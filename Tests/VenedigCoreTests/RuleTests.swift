@@ -139,3 +139,155 @@ import Testing
         #expect(orphan?.selectedByDefault == true && orphan?.detail.contains("no longer linked") == true)
     }
 }
+
+extension RuleTests {
+    @Test func claudeScratchPreselectsOnlyStaleProjects() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let root = "claude-\(getuid())"
+        let homeDashed = fx.home.path.replacingOccurrences(of: "/", with: "-")
+        let stale = try fx.dir("\(root)/\(homeDashed)-Develop-app--claude-worktrees-feature-x", under: fx.systemTmp)
+        let staleFile = try fx.file("\(root)/\(homeDashed)-Develop-app--claude-worktrees-feature-x/s1/out.log", under: fx.systemTmp, bytes: 2000)
+        try fx.touch(staleFile, daysAgo: 20); try fx.touch(stale.appending(path: "s1"), daysAgo: 20); try fx.touch(stale, daysAgo: 20)
+        let fresh = try fx.dir("\(root)/\(homeDashed)-Develop-app", under: fx.systemTmp)
+        try fx.touch(fresh, daysAgo: 30)
+        try fx.file("\(root)/\(homeDashed)-Develop-app/s2/out.log", under: fx.systemTmp, bytes: 2000)
+        let findings = try await ClaudeCodeScratchRule().scan(fx.context)
+        #expect(findings.count == 2)
+        let s = try #require(findings.first { $0.name == "feature-x" })
+        #expect(s.selectedByDefault && s.risk == .safe)
+        let f = try #require(findings.first { $0.name == "Develop-app" })
+        #expect(!f.selectedByDefault && f.risk == .review)
+    }
+
+    @Test func nodeCompileCacheInSystemTmp() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("node-compile-cache/x", under: fx.systemTmp, bytes: 1000)
+        let findings = try await NodeCompileCacheRule().scan(fx.context)
+        #expect(findings.count == 1)
+    }
+}
+
+extension RuleTests {
+    @Test func xcodeCachesLeaveAssistantModelsUnselected() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("C/clang/ModuleCache/a.pcm", under: fx.tmp.deletingLastPathComponent(), bytes: 3000)
+        try fx.file("Library/Developer/Xcode/CodingAssistant/model.bin", bytes: 3000)
+        try fx.file("Library/Developer/Xcode/Products/App.app/x", bytes: 3000)
+        let findings = try await XcodeCachesRule().scan(fx.context)
+        #expect(findings.count == 3)
+        #expect(findings.first { $0.name == "Clang module cache" }?.selectedByDefault == true)
+        let models = try #require(findings.first { $0.name == "Coding assistant models" })
+        #expect(!models.selectedByDefault && models.risk == .review)
+    }
+}
+
+extension RuleTests {
+    @Test func browserCachesNamedPerBrowser() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Caches/Google/Chrome/Default/Cache/data_0", bytes: 5000)
+        try fx.file("Library/Caches/BraveSoftware/Brave-Browser/Default/Cache/data_0", bytes: 5000)
+        let findings = try await BrowserCachesRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["Chrome cache", "Brave cache"])
+        #expect(findings.allSatisfy { $0.selectedByDefault && $0.risk == .safe })
+    }
+}
+
+extension RuleTests {
+    @Test func electronCachesOnlyForAppsWithChromiumSignature() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Application Support/Cursor/Code Cache/js/x", bytes: 5000)
+        try fx.file("Library/Application Support/Cursor/Cache/Cache_Data/y", bytes: 5000)
+        try fx.file("Library/Application Support/Cursor/User/settings.json", bytes: 100)
+        try fx.file("Library/Application Support/Plain/Cache/z", bytes: 5000)
+        let findings = try await ElectronCachesRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["Cursor · Cache", "Cursor · Code Cache"])
+    }
+
+    @Test func updaterLeftoversIncludeElectronUpdaterFolders() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Caches/com.example.App.ShipIt/x", bytes: 5000)
+        try fx.file("Library/Caches/@lineardesktop-updater/pending/Linear.zip", bytes: 5000)
+        let findings = try await ElectronUpdaterLeftoversRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["com.example.App", "lineardesktop updater downloads"])
+    }
+}
+
+extension RuleTests {
+    @Test func jetBrainsCachesAreNeverPreselected() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Caches/Google/AndroidStudio2026.1/index/x", bytes: 5000)
+        try fx.file("Library/Caches/JetBrains/IntelliJIdea2025.2/caches/y", bytes: 5000)
+        try fx.file("Library/Logs/Google/AndroidStudio2026.1/idea.log", bytes: 5000)
+        try fx.file("Library/Caches/Google/Chrome/Default/Cache/z", bytes: 5000)
+        let findings = try await JetBrainsCachesRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["AndroidStudio2026.1 caches", "IntelliJIdea2025.2 caches", "AndroidStudio2026.1 logs"])
+        #expect(findings.allSatisfy { !$0.selectedByDefault && $0.risk == .review })
+    }
+}
+
+extension RuleTests {
+    @Test func androidSDKListsOlderReleasesForReview() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        for p in ["build-tools/34.0.0/aapt", "build-tools/35.0.0/aapt", "platforms/android-34/android.jar", "platforms/android-35.0/android.jar", "ndk/28.2.1/x", "sources/android-35/a.java", ".temp/pkg.zip"] {
+            try fx.file("Library/Android/sdk/\(p)", bytes: 2000)
+        }
+        try fx.file(".android/cache/x", bytes: 2000)
+        let findings = try await AndroidSDKRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["build-tools 34.0.0", "platforms android-34", "sources android-35", "SDK download temp", "Android tools cache"])
+        #expect(findings.first { $0.name == "build-tools 34.0.0" }.map { !$0.selectedByDefault && $0.risk == .review } == true)
+        #expect(findings.first { $0.name == "SDK download temp" }.map { $0.selectedByDefault && $0.risk == .safe } == true)
+    }
+}
+
+extension RuleTests {
+    @Test func sdkmanSkipsTheCurrentVersion() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file(".sdkman/candidates/java/17.0.20-tem/bin/java", bytes: 2000)
+        try fx.file(".sdkman/candidates/java/21.0.13-tem/bin/java", bytes: 2000)
+        try FileManager.default.createSymbolicLink(atPath: fx.home.appending(path: ".sdkman/candidates/java/current").path, withDestinationPath: fx.home.appending(path: ".sdkman/candidates/java/21.0.13-tem").path)
+        let findings = try await SDKManVersionsRule().scan(fx.context)
+        #expect(findings.map(\.name) == ["java 17.0.20-tem"])
+        #expect(findings.first?.detail == "Not the current java (21.0.13-tem)")
+        #expect(findings.first?.selectedByDefault == false)
+    }
+}
+
+extension RuleTests {
+    @Test func installersPreselectedOnlyWhenAppIsInstalled() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("GitHub Desktop.app/Contents/Info.plist", under: fx.applications, bytes: 100)
+        let zip = try fx.file("Downloads/GitHubDesktop-arm64.zip", bytes: 5000)
+        try fx.touch(zip, daysAgo: 3)
+        let dmg = try fx.file("Downloads/Cursor-darwin-arm64.dmg", bytes: 5000)
+        try fx.touch(dmg, daysAgo: 3)
+        try fx.file("Downloads/photos.zip", bytes: 5000)
+        try fx.file("Downloads/notes.pdf", bytes: 5000)
+        let findings = try await DownloadsInstallersRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["GitHubDesktop-arm64.zip", "Cursor-darwin-arm64.dmg"])
+        let gh = try #require(findings.first { $0.name.hasPrefix("GitHub") })
+        #expect(gh.selectedByDefault && gh.risk == .safe && gh.detail == "Installer for GitHub Desktop, already installed")
+        let cursor = try #require(findings.first { $0.name.hasPrefix("Cursor") })
+        #expect(!cursor.selectedByDefault && cursor.risk == .review)
+    }
+}
+
+extension RuleTests {
+    @Test func claudeDesktopPreselectsSupersededCodeVersions() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Application Support/Claude/claude-code/2.1.308/cli.js", bytes: 5000)
+        try fx.file("Library/Application Support/Claude/claude-code/2.1.309/cli.js", bytes: 5000)
+        try fx.file("Library/Application Support/Claude/vm_bundles/vm.img", bytes: 5000)
+        let findings = try await ClaudeDesktopRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["Claude vm_bundles", "Claude Code 2.1.308"])
+        #expect(findings.first { $0.name == "Claude Code 2.1.308" }?.selectedByDefault == true)
+        #expect(findings.first { $0.name == "Claude vm_bundles" }?.selectedByDefault == false)
+    }
+
+    @Test func agentRuntimesAreReviewOnly() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file(".cache/codex-runtimes/codex-primary-runtime/bin", bytes: 5000)
+        let findings = try await AgentRuntimesRule().scan(fx.context)
+        #expect(findings.map(\.name) == ["Codex runtime"])
+        #expect(findings.first.map { !$0.selectedByDefault && $0.risk == .review } == true)
+    }
+}

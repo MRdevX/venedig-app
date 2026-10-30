@@ -23,11 +23,22 @@ struct VenedigApp: App {
                     .keyboardShortcut(".", modifiers: .command)
                     .disabled(model.phase != .scanning)
                 Divider()
-                Button("Select All Safe Items") { model.selectAllSafe() }
+                Button("Select All Safe Items") { model.selectAllSafe(in: model.selectedCategory) }
                     .keyboardShortcut("a", modifiers: [.command, .shift])
-                Button("Deselect All") { model.selected.removeAll() }
+                Button("Deselect All") { model.deselectAll(in: model.selectedCategory) }
+                    .keyboardShortcut("d", modifiers: [.command, .shift])
+                Divider()
+                Button("Reveal in Finder") { model.revealHighlighted() }
+                    .keyboardShortcut("r", modifiers: [.command, .option])
+                    .disabled(model.highlighted.isEmpty)
+            }
+            CommandMenu("Clean") {
+                Button("Clean…") { model.showCleanSheet = true }
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .disabled(!model.canClean)
                 Divider()
                 Button("Undo History…") { model.showUndo = true }
+                    .keyboardShortcut("y", modifiers: [.command, .shift])
             }
         }
 

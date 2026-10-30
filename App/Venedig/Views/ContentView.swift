@@ -3,6 +3,7 @@ import VenedigCore
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
+    @State private var showErrors = false
 
     var body: some View {
         @Bindable var model = model
@@ -14,7 +15,22 @@ struct ContentView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { BottomBar() }
         .toolbar {
+            if model.phase == .scanning {
+                ToolbarItem(placement: .status) {
+                    ProgressView(value: Double(model.rulesDone), total: Double(max(1, model.ruleTotal)))
+                        .progressViewStyle(.linear)
+                        .frame(width: 120)
+                        .help("\(model.rulesDone) of \(model.ruleTotal) rules done")
+                }
+            }
             ToolbarItemGroup(placement: .primaryAction) {
+                if !model.errors.isEmpty {
+                    Button { showErrors = true } label: {
+                        Label("\(model.errors.count) rules failed", systemImage: "exclamationmark.triangle")
+                    }
+                    .foregroundStyle(.orange)
+                    .popover(isPresented: $showErrors) { ScanErrorsPopover() }
+                }
                 if model.phase == .scanning {
                     Button { model.cancelScan() } label: { Label("Stop", systemImage: "stop.fill") }
                 } else {
@@ -24,9 +40,15 @@ struct ContentView: View {
                 Button { model.showUndo = true } label: { Label("Undo History", systemImage: "arrow.uturn.backward.circle") }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refreshStatus() }
         .sheet(isPresented: $model.showFDASheet) { FullDiskAccessSheet() }
         .sheet(isPresented: $model.showCleanSheet) { CleanSheet() }
         .sheet(isPresented: $model.showUndo) { UndoView() }
+        .alert(model.alert?.title ?? "", isPresented: Binding(get: { model.alert != nil }, set: { if !$0 { model.alert = nil } }), presenting: model.alert) { _ in
+            Button("OK") {}
+        } message: { a in
+            Text(a.message)
+        }
     }
 }
 
@@ -56,18 +78,20 @@ struct SidebarView: View {
                             Text("\(ByteFormat.string(v.purgeableBytes)) purgeable by macOS")
                                 .font(.caption2).foregroundStyle(.tertiary)
                         }
-                        if model.fdaStatus == .denied {
-                            Button {
-                                model.showFDASheet = true
-                            } label: {
-                                Label("Full Disk Access off", systemImage: "exclamationmark.shield")
-                                    .font(.caption)
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(.orange)
-                        }
                     }
                     .padding(.vertical, 4)
+                }
+            }
+            if model.fdaStatus == .denied {
+                Section("Access") {
+                    Button {
+                        model.showFDASheet = true
+                    } label: {
+                        Label("Full Disk Access off", systemImage: "exclamationmark.shield")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.orange)
                 }
             }
         }
@@ -123,9 +147,8 @@ struct BottomBar: View {
                 Label("Clean…", systemImage: "trash")
                     .frame(minWidth: 90)
             }
-            .keyboardShortcut(.defaultAction)
             .buttonStyle(.borderedProminent)
-            .disabled(model.selectedFindings.isEmpty || model.phase != .idle)
+            .disabled(!model.canClean)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)

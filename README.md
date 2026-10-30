@@ -58,8 +58,10 @@ Implement `preflight` to refuse when the owning app is running.
 
 - `PathPolicy` refuses anything outside `~`, `/private/var/folders`, `/Library/Developer`,
   `/opt/homebrew`, and never removes a top-level home folder.
-- Rules that depend on a running app (Xcode, Simulator, browsers, Gradle daemon, Android
-  emulator) refuse at clean time, not scan time.
+- Rules that depend on a running app (Xcode, Simulator, browsers, Electron apps, JetBrains
+  IDEs, Gradle daemon, Android emulator, Claude, Cursor) refuse at clean time, not scan time.
+- Tool-owned junk (`simctl` runtimes, Homebrew versions, Docker images) is removed by the tool's
+  own command and bypasses the Trash; the clean sheet says so before you confirm.
 - Trash by default; every removal is appended to
   `~/Library/Application Support/Venedig/undo/*.jsonl`.
 - Risk levels: safe (rebuildable), review (look first), destructive (uncommitted work;

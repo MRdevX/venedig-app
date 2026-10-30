@@ -24,12 +24,25 @@ public extension CleanupRule {
 public struct Paths: Sendable {
     public let home: URL
     public let tmpDir: URL
+    public let systemTmp: URL
     public let projectRoots: [URL]
+    public let applicationFolders: [URL]
 
-    public init(home: URL, tmpDir: URL, projectRoots: [URL]) {
+    public init(
+        home: URL,
+        tmpDir: URL,
+        projectRoots: [URL],
+        systemTmp: URL = URL(fileURLWithPath: "/private/tmp", isDirectory: true),
+        applicationFolders: [URL]? = nil
+    ) {
         self.home = home
         self.tmpDir = tmpDir
+        self.systemTmp = systemTmp
         self.projectRoots = projectRoots
+        self.applicationFolders = applicationFolders ?? [
+            URL(fileURLWithPath: "/Applications", isDirectory: true),
+            home.appending(path: "Applications", directoryHint: .isDirectory),
+        ]
     }
 
     public static func current(projectRoots: [URL]? = nil) -> Paths {
@@ -44,6 +57,7 @@ public struct Paths: Sendable {
 
     public var library: URL { home.appending(path: "Library", directoryHint: .isDirectory) }
     public var caches: URL { library.appending(path: "Caches", directoryHint: .isDirectory) }
+    public var logs: URL { library.appending(path: "Logs", directoryHint: .isDirectory) }
     public var applicationSupport: URL { library.appending(path: "Application Support", directoryHint: .isDirectory) }
     public var developer: URL { library.appending(path: "Developer", directoryHint: .isDirectory) }
     public var xcode: URL { developer.appending(path: "Xcode", directoryHint: .isDirectory) }
@@ -51,6 +65,7 @@ public struct Paths: Sendable {
     public var androidSDK: URL { library.appending(path: "Android/sdk", directoryHint: .isDirectory) }
     public var androidHome: URL { home.appending(path: ".android", directoryHint: .isDirectory) }
     public var gradle: URL { home.appending(path: ".gradle", directoryHint: .isDirectory) }
+    public var downloads: URL { home.appending(path: "Downloads", directoryHint: .isDirectory) }
     // `$TMPDIR` is `.../T/`; its siblings `C` (caches) and `X` (code-sign clones) live next to it.
     public var tmpSibling: (String) -> URL {
         { name in tmpDir.deletingLastPathComponent().appending(path: name, directoryHint: .isDirectory) }
@@ -92,6 +107,17 @@ public struct ScanContext: Sendable {
         return Int(now.timeIntervalSince(date) / 86_400)
     }
 
+    public struct Classification: Sendable {
+        public let detail: String
+        public let risk: Risk?
+        public let selectedByDefault: Bool
+        public init(detail: String, risk: Risk? = nil, selectedByDefault: Bool) {
+            self.detail = detail
+            self.risk = risk
+            self.selectedByDefault = selectedByDefault
+        }
+    }
+
     public func measure(
         _ url: URL,
         rule: any CleanupRule,
@@ -102,21 +128,35 @@ public struct ScanContext: Sendable {
         selectedByDefault: Bool,
         includeEmpty: Bool = false
     ) async throws -> Finding? {
+        try await measure(url, rule: rule, name: name, lastUsed: lastUsed, includeEmpty: includeEmpty) { _ in
+            Classification(detail: detail, risk: risk, selectedByDefault: selectedByDefault)
+        }
+    }
+
+    public func measure(
+        _ url: URL,
+        rule: any CleanupRule,
+        name: String? = nil,
+        lastUsed: Date? = nil,
+        includeEmpty: Bool = false,
+        classify: (DirectorySize) -> Classification
+    ) async throws -> Finding? {
         guard exists(url) else { return nil }
         let size = try await walker.size(of: url)
         guard includeEmpty || size.bytes > 0 else { return nil }
+        let c = classify(size)
         return Finding(
             ruleID: rule.id,
             category: rule.category,
             url: url,
             bytes: size.bytes,
             itemCount: size.fileCount,
-            lastUsed: lastUsed ?? modificationDate(url),
+            lastUsed: lastUsed ?? size.newestModification ?? modificationDate(url),
             name: name ?? url.lastPathComponent,
-            detail: detail,
-            risk: risk ?? rule.risk,
+            detail: c.detail,
+            risk: c.risk ?? rule.risk,
             action: .removePath,
-            selectedByDefault: selectedByDefault
+            selectedByDefault: c.selectedByDefault
         )
     }
 }

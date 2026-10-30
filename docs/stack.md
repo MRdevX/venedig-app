@@ -21,6 +21,8 @@
 | `sysctl` `KERN_PROC_ALL` | running-process check without AppKit | `man 3 sysctl` |
 | `URLResourceKey.volumeAvailableCapacityForImportantUsageKey` | free space including purgeable | https://developer.apple.com/documentation/foundation/urlresourcekey/2887126-volumeavailablecapacityforimport |
 | `xcrun simctl … -j` | simulator devices and runtimes | `xcrun simctl help` |
+| `brew cleanup -n --prune=all` | size of Homebrew's own cleanup, run for real at clean time | `brew help cleanup` |
+| `docker system df --format '{{json .}}'` | reclaimable images, build cache and volumes | https://docs.docker.com/reference/cli/docker/system/df/ |
 
 ## House conventions for this stack
 
