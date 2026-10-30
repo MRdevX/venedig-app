@@ -3,6 +3,20 @@ import Foundation
 import Observation
 import VenedigCore
 
+struct AppAlert: Identifiable {
+    let id = UUID()
+    let title: String
+    let message: String
+}
+
+struct SelectedGroup: Identifiable {
+    let rule: any CleanupRule
+    let findings: [Finding]
+    var id: RuleID { rule.id }
+    var bytes: Int64 { findings.reduce(0) { $0 + $1.bytes } }
+    var risk: Risk { findings.map(\.risk).max() ?? .safe }
+}
+
 @MainActor
 @Observable
 final class AppModel {
@@ -30,6 +44,8 @@ final class AppModel {
     var showUndo = false
     var showFDASheet = false
     var fdaDismissed = false
+
+    var alert: AppAlert?
 
     var cleanTotal = 0
     var cleanDone = 0
@@ -207,6 +223,12 @@ final class AppModel {
 
     var canClean: Bool { !selectedFindings.isEmpty && phase == .idle }
 
+    var selectedByRule: [SelectedGroup] {
+        Dictionary(grouping: selectedFindings, by: \.ruleID)
+            .compactMap { id, fs in RuleCatalog.rule(id).map { SelectedGroup(rule: $0, findings: fs.sorted { $0.bytes > $1.bytes }) } }
+            .sorted { $0.risk != $1.risk ? $0.risk > $1.risk : $0.bytes > $1.bytes }
+    }
+
     var selectedCommandCount: Int { selectedFindings.filter { if case .command = $0.action { true } else { false } }.count }
 
     func clean() {
@@ -250,6 +272,9 @@ final class AppModel {
         let script = NSAppleScript(source: "tell application \"Finder\" to empty trash")
         var error: NSDictionary?
         script?.executeAndReturnError(&error)
+        if let error {
+            alert = AppAlert(title: "Could not empty the Trash", message: error[NSAppleScript.errorMessage] as? String ?? "Finder did not respond.")
+        }
         refreshStatus()
     }
 }

@@ -43,6 +43,11 @@ struct ContentView: View {
         .sheet(isPresented: $model.showFDASheet) { FullDiskAccessSheet() }
         .sheet(isPresented: $model.showCleanSheet) { CleanSheet() }
         .sheet(isPresented: $model.showUndo) { UndoView() }
+        .alert(model.alert?.title ?? "", isPresented: Binding(get: { model.alert != nil }, set: { if !$0 { model.alert = nil } }), presenting: model.alert) { _ in
+            Button("OK") {}
+        } message: { a in
+            Text(a.message)
+        }
     }
 }
 

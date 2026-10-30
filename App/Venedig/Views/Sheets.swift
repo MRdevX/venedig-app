@@ -36,6 +36,7 @@ struct FullDiskAccessSheet: View {
 struct CleanSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmEmptyTrash = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -50,6 +51,11 @@ struct CleanSheet: View {
         .padding(24)
         .frame(width: 560)
         .interactiveDismissDisabled(model.phase == .cleaning)
+        .confirmationDialog("Empty the Trash?", isPresented: $confirmEmptyTrash) {
+            Button("Empty Trash", role: .destructive) { model.emptyTrash() }
+        } message: {
+            Text("This removes everything in the Trash, not only what Venedig moved there. It cannot be undone.")
+        }
     }
 
     private var confirm: some View {
@@ -59,6 +65,25 @@ struct CleanSheet: View {
             Text(model.cleanMode == .trash ? "Move \(items.count) items to the Trash?" : "Permanently delete \(items.count) items?")
                 .font(.title2.weight(.semibold))
             Text("\(ByteFormat.string(model.selectedBytes)) in total.")
+            List(model.selectedByRule) { group in
+                Section {
+                    ForEach(group.findings) { f in
+                        HStack {
+                            Text(f.name).lineLimit(1).help(f.url.path)
+                            Spacer()
+                            Text(ByteFormat.string(f.bytes)).monospacedDigit().foregroundStyle(.secondary)
+                        }
+                    }
+                } header: {
+                    HStack {
+                        Text(group.rule.name)
+                        RiskBadge(risk: group.risk)
+                        Spacer()
+                        Text(ByteFormat.string(group.bytes)).monospacedDigit()
+                    }
+                }
+            }
+            .frame(height: 240)
             if model.selectedCommandCount > 0 {
                 Label("\(model.selectedCommandCount) items are removed by their own tool (simctl, brew, docker) and cannot go to the Trash.", systemImage: "info.circle")
                     .font(.callout).foregroundStyle(.secondary)
@@ -121,7 +146,7 @@ struct CleanSheet: View {
             HStack {
                 if report.trashedBytes > 0 {
                     Button("Show Trash") { model.showTrash() }
-                    Button("Empty Trash") { model.emptyTrash() }
+                    Button("Empty Trash") { confirmEmptyTrash = true }
                 }
                 Spacer()
                 Button("Done") { model.lastClean = nil; dismiss() }.keyboardShortcut(.defaultAction)
