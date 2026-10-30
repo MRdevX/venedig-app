@@ -71,6 +71,7 @@ final class AppModel {
     }
 
     private var scanTask: Task<Void, Never>?
+    private var cleanTask: Task<Void, Never>?
 
     init() {
         let defaults = UserDefaults.standard
@@ -137,11 +138,12 @@ final class AppModel {
                     scanDuration = report.duration
                 }
             }
-            guard let self else { return }
+            guard let self, !Task.isCancelled else { return }
             findings.sort { $0.bytes > $1.bytes }
             lastScan = Date()
             scanDuration = scanDuration ?? Date().timeIntervalSince(started)
             phase = .idle
+            scanTask = nil
         }
     }
 
@@ -262,10 +264,10 @@ final class AppModel {
         lastClean = nil
         let cleaner = Cleaner(context: CleanContext(paths: paths, dryRun: false))
         let mode = cleanMode
-        Task { [weak self] in
+        cleanTask = Task { [weak self] in
             guard let self else { return }
             let report = await cleaner.clean(targets, mode: mode) { event in
-                Task { @MainActor in self.handleCleanEvent(event) }
+                await self.handleCleanEvent(event)
             }
             lastClean = report
             freedSinceScan += report.freedBytes
@@ -274,7 +276,12 @@ final class AppModel {
             selected.subtract(removed)
             refreshStatus()
             phase = .idle
+            cleanTask = nil
         }
+    }
+
+    func cancelClean() {
+        cleanTask?.cancel()
     }
 
     private func handleCleanEvent(_ event: CleanEvent) {

@@ -112,6 +112,10 @@ struct CleanSheet: View {
             ProgressView(value: Double(model.cleanDone), total: Double(max(1, model.cleanTotal)))
             Text(model.cleanCurrent ?? "")
                 .foregroundStyle(.secondary).lineLimit(1)
+            HStack {
+                Spacer()
+                Button("Cancel") { model.cancelClean() }
+            }
         }
     }
 
