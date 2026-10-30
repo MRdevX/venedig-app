@@ -12,7 +12,9 @@ public struct NodeCompileCacheRule: CleanupRule {
     public func scan(_ ctx: ScanContext) async throws -> [Finding] {
         var out: [Finding] = []
         let t = ctx.paths.tmpDir
-        if let f = try await ctx.measure(t.appending(path: "node-compile-cache"), rule: self, name: "node-compile-cache", detail: "V8 code cache", selectedByDefault: true) { out.append(f) }
+        for base in [t, ctx.paths.systemTmp] {
+            if let f = try await ctx.measure(base.appending(path: "node-compile-cache"), rule: self, name: "node-compile-cache", detail: "V8 code cache", selectedByDefault: true) { out.append(f) }
+        }
         for d in ctx.children(of: t, directoriesOnly: true) where d.lastPathComponent.hasPrefix("tsx-") {
             if let f = try await ctx.measure(d, rule: self, name: d.lastPathComponent, detail: "tsx transpile cache", selectedByDefault: true) { out.append(f) }
         }

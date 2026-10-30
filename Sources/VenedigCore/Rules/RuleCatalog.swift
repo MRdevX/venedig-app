@@ -15,6 +15,7 @@ public enum RuleCatalog {
         ClaudeWorktreesRule(),
         BuildArtifactsRule(),
         NodeCompileCacheRule(),
+        ClaudeCodeScratchRule(),
         BrowserCodeSignClonesRule(),
         ClaudeDesktopBuildsRule(),
         ElectronUpdaterLeftoversRule(),

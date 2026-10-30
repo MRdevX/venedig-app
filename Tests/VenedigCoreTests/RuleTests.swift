@@ -139,3 +139,30 @@ import Testing
         #expect(orphan?.selectedByDefault == true && orphan?.detail.contains("no longer linked") == true)
     }
 }
+
+extension RuleTests {
+    @Test func claudeScratchPreselectsOnlyStaleProjects() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let root = "claude-\(getuid())"
+        let homeDashed = fx.home.path.replacingOccurrences(of: "/", with: "-")
+        let stale = try fx.dir("\(root)/\(homeDashed)-Develop-app--claude-worktrees-feature-x", under: fx.systemTmp)
+        let staleFile = try fx.file("\(root)/\(homeDashed)-Develop-app--claude-worktrees-feature-x/s1/out.log", under: fx.systemTmp, bytes: 2000)
+        try fx.touch(staleFile, daysAgo: 20); try fx.touch(stale.appending(path: "s1"), daysAgo: 20); try fx.touch(stale, daysAgo: 20)
+        let fresh = try fx.dir("\(root)/\(homeDashed)-Develop-app", under: fx.systemTmp)
+        try fx.touch(fresh, daysAgo: 30)
+        try fx.file("\(root)/\(homeDashed)-Develop-app/s2/out.log", under: fx.systemTmp, bytes: 2000)
+        let findings = try await ClaudeCodeScratchRule().scan(fx.context)
+        #expect(findings.count == 2)
+        let s = try #require(findings.first { $0.name == "feature-x" })
+        #expect(s.selectedByDefault && s.risk == .safe)
+        let f = try #require(findings.first { $0.name == "Develop-app" })
+        #expect(!f.selectedByDefault && f.risk == .review)
+    }
+
+    @Test func nodeCompileCacheInSystemTmp() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("node-compile-cache/x", under: fx.systemTmp, bytes: 1000)
+        let findings = try await NodeCompileCacheRule().scan(fx.context)
+        #expect(findings.count == 1)
+    }
+}
