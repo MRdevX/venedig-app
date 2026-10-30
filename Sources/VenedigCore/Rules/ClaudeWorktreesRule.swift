@@ -3,7 +3,7 @@ import Foundation
 public struct ClaudeWorktreesRule: CleanupRule {
     public let id: RuleID = "claude-worktrees"
     public let name = "Claude Code worktrees"
-    public let category = JunkCategory.worktrees
+    public let category = JunkCategory.developer
     public let risk = Risk.review
     public let explanation = "Git worktrees left behind by Claude Code sessions, each with its own node_modules and build output. A worktree is preselected when its branch is merged into the repo's default branch or it has had no commits for two weeks, and it has no uncommitted changes."
     public var staleAfterDays = 14

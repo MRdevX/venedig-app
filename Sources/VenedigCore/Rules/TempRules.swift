@@ -3,7 +3,7 @@ import Foundation
 public struct NodeCompileCacheRule: CleanupRule {
     public let id: RuleID = "node-compile-cache"
     public let name = "Node compile cache"
-    public let category = JunkCategory.systemTemp
+    public let category = JunkCategory.developer
     public let risk = Risk.safe
     public let explanation = "Node's on-disk V8 compile cache and tsx transpile cache in your temp folder. Regenerated transparently."
 
@@ -25,7 +25,7 @@ public struct NodeCompileCacheRule: CleanupRule {
 public struct BrowserCodeSignClonesRule: CleanupRule {
     public let id: RuleID = "browser-code-sign-clones"
     public let name = "Browser code-sign clones"
-    public let category = JunkCategory.systemTemp
+    public let category = JunkCategory.logsAndTemp
     public let risk = Risk.safe
     public let explanation = "Chromium browsers clone their own app bundle into the temp folder so updates can be verified while running. Stale clones from previous versions stay behind. Only cleaned while that browser is not running."
 

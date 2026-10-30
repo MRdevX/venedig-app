@@ -3,7 +3,7 @@ import Foundation
 public struct ClaudeDesktopRule: CleanupRule {
     public let id: RuleID = "claude-desktop"
     public let name = "Claude desktop leftovers"
-    public let category = JunkCategory.appLeftovers
+    public let category = JunkCategory.caches
     public let risk = Risk.review
     public let explanation = "Simulator builds and superseded Claude Code versions bundled by the Claude desktop app are preselected. The Linux VM images are listed for review because re-downloading them is slow."
 
@@ -38,7 +38,7 @@ public struct ClaudeDesktopRule: CleanupRule {
 public struct AgentRuntimesRule: CleanupRule {
     public let id: RuleID = "agent-runtimes"
     public let name = "AI agent runtimes"
-    public let category = JunkCategory.appLeftovers
+    public let category = JunkCategory.developer
     public let risk = Risk.review
     public let explanation = "Sandbox runtimes and working copies kept by coding agents: the Codex runtime and Cursor's background-agent worker. Both are rebuilt on demand but are large downloads, so they are listed for review only."
 

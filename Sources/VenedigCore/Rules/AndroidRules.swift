@@ -20,7 +20,7 @@ enum AndroidAVD {
 public struct AndroidImagesRule: CleanupRule {
     public let id: RuleID = "android-system-images"
     public let name = "Android system images"
-    public let category = JunkCategory.android
+    public let category = JunkCategory.developer
     public let risk = Risk.review
     public let explanation = "Emulator OS images from the SDK manager, several GB each. Images no virtual device references are preselected. Re-download from Android Studio's SDK Manager."
 
@@ -56,7 +56,7 @@ public struct AndroidImagesRule: CleanupRule {
 public struct AndroidAVDSnapshotsRule: CleanupRule {
     public let id: RuleID = "android-avd-snapshots"
     public let name = "Android emulator snapshots"
-    public let category = JunkCategory.android
+    public let category = JunkCategory.developer
     public let risk = Risk.safe
     public let explanation = "Quick-boot RAM snapshots of each virtual device. The emulator cold-boots once and saves a fresh one."
 

@@ -9,40 +9,45 @@ public struct RuleID: Hashable, Sendable, Codable, RawRepresentable, CustomStrin
 }
 
 public enum JunkCategory: String, Sendable, Codable, CaseIterable, Identifiable {
-    case xcode
-    case simulators
-    case android
-    case packageCaches
-    case worktrees
-    case buildArtifacts
-    case systemTemp
+    case developer
+    case caches
+    case unusedApps
+    case downloads
     case appLeftovers
+    case logsAndTemp
 
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
-        case .xcode: "Xcode"
-        case .simulators: "Simulators"
-        case .android: "Android"
-        case .packageCaches: "Package caches"
-        case .worktrees: "Claude worktrees"
-        case .buildArtifacts: "Build artifacts"
-        case .systemTemp: "Temporary files"
+        case .developer: "Developer"
+        case .caches: "Caches"
+        case .unusedApps: "Unused apps"
+        case .downloads: "Downloads & installers"
         case .appLeftovers: "App leftovers"
+        case .logsAndTemp: "Logs & temporary"
+        }
+    }
+
+    public var summary: String {
+        switch self {
+        case .developer: "Build output, simulators and SDKs. Rebuilt or downloaded again when a tool needs them."
+        case .caches: "Copies of things your apps can fetch again."
+        case .unusedApps: "Apps not opened in months. Removing one takes its data with it."
+        case .downloads: "Disk images already installed, and downloads untouched for a long time."
+        case .appLeftovers: "Files left behind by apps that are gone or have updated."
+        case .logsAndTemp: "Logs, crash reports and temporary files macOS has finished with."
         }
     }
 
     public var systemImage: String {
         switch self {
-        case .xcode: "hammer"
-        case .simulators: "iphone"
-        case .android: "smartphone"
-        case .packageCaches: "shippingbox"
-        case .worktrees: "arrow.triangle.branch"
-        case .buildArtifacts: "folder.badge.gearshape"
-        case .systemTemp: "clock.arrow.circlepath"
-        case .appLeftovers: "app.dashed"
+        case .developer: "hammer"
+        case .caches: "shippingbox"
+        case .unusedApps: "app.dashed"
+        case .downloads: "arrow.down.circle"
+        case .appLeftovers: "trash"
+        case .logsAndTemp: "clock.arrow.circlepath"
         }
     }
 }

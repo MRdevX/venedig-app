@@ -66,13 +66,13 @@ import Testing
 
     @Test func preflightSkips() async throws {
         struct AlwaysRefuse: CleanupRule {
-            let id: RuleID = "refuse"; let name = "r"; let category = JunkCategory.systemTemp; let risk = Risk.safe; let explanation = ""
+            let id: RuleID = "refuse"; let name = "r"; let category = JunkCategory.logsAndTemp; let risk = Risk.safe; let explanation = ""
             func scan(_ ctx: ScanContext) async throws -> [Finding] { [] }
             func preflight(_ finding: Finding, _ ctx: CleanContext) async -> String? { "nope" }
         }
         let fx = try Fixture(); defer { fx.remove() }
         let target = try fx.dir("Library/Caches/thing")
-        let f = Finding(ruleID: "refuse", category: .systemTemp, url: target, bytes: 1, itemCount: 1, lastUsed: nil, name: "t", detail: "", risk: .safe, selectedByDefault: true)
+        let f = Finding(ruleID: "refuse", category: .logsAndTemp, url: target, bytes: 1, itemCount: 1, lastUsed: nil, name: "t", detail: "", risk: .safe, selectedByDefault: true)
         let cleaner = Cleaner(rules: [AlwaysRefuse()], context: CleanContext(paths: fx.paths, dryRun: false))
         let report = await cleaner.clean([f], mode: .permanent)
         #expect(report.items[0].outcome == .skipped(reason: "nope"))

@@ -3,7 +3,7 @@ import Foundation
 public struct JetBrainsCachesRule: CleanupRule {
     public let id: RuleID = "jetbrains-caches"
     public let name = "JetBrains IDE caches"
-    public let category = JunkCategory.appLeftovers
+    public let category = JunkCategory.developer
     public let risk = Risk.review
     public let explanation = "Indexes, compiler output and logs of IntelliJ-based IDEs and Android Studio. The IDE rebuilds them on the next launch, which takes a few minutes, so nothing is preselected."
 

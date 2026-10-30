@@ -3,7 +3,7 @@ import Foundation
 public struct XcodeArchivesRule: CleanupRule {
     public let id: RuleID = "xcode-archives"
     public let name = "Xcode Archives"
-    public let category = JunkCategory.xcode
+    public let category = JunkCategory.developer
     public let risk = Risk.review
     public let explanation = "Archives from Product > Archive. Needed to symbolicate crash logs of builds you shipped from this Mac. Old ones for versions no longer in the wild can go."
     public var staleAfterDays = 90

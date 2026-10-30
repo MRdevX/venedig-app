@@ -3,7 +3,7 @@ import Foundation
 public struct HomebrewCleanupRule: CleanupRule {
     public let id: RuleID = "homebrew-cleanup"
     public let name = "Homebrew old versions"
-    public let category = JunkCategory.packageCaches
+    public let category = JunkCategory.caches
     public let risk = Risk.safe
     public let explanation = "Outdated formula versions, stale downloads and old portable Ruby kept by Homebrew. Removed with `brew cleanup --prune=all`, which is what Homebrew itself runs periodically."
 

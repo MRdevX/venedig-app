@@ -3,7 +3,7 @@ import Foundation
 public struct XcodeDeviceSupportRule: CleanupRule {
     public let id: RuleID = "xcode-device-support"
     public let name = "Device support symbols"
-    public let category = JunkCategory.xcode
+    public let category = JunkCategory.developer
     public let risk = Risk.safe
     public let explanation = "Debug symbols Xcode copies from each physical device OS version you connect. Re-copied automatically the next time such a device is plugged in. The newest version per platform is kept unselected."
 

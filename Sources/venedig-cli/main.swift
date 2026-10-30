@@ -6,7 +6,7 @@ import VenedigCore
 struct Venedig: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "venedig",
-        abstract: "Find and clean developer junk on this Mac.",
+        abstract: "Find and clean junk on this Mac.",
         subcommands: [Scan.self, Clean.self, Rules.self, Status.self, UndoCommand.self],
         defaultSubcommand: Scan.self
     )
@@ -115,7 +115,7 @@ struct Rules: ParsableCommand {
     static let configuration = CommandConfiguration(abstract: "List available rules.")
     func run() {
         for r in RuleCatalog.all {
-            print("\(r.id.rawValue.padding(toLength: 28, withPad: " ", startingAt: 0)) \(r.category.title.padding(toLength: 16, withPad: " ", startingAt: 0)) \(r.risk.rawValue.padding(toLength: 8, withPad: " ", startingAt: 0)) \(r.name)")
+            print("\(r.id.rawValue.padding(toLength: 28, withPad: " ", startingAt: 0)) \(r.category.title.padding(toLength: 24, withPad: " ", startingAt: 0)) \(r.risk.rawValue.padding(toLength: 8, withPad: " ", startingAt: 0)) \(r.name)")
         }
     }
 }

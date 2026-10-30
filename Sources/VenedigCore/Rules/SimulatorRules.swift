@@ -51,7 +51,7 @@ public enum SimCtl {
 public struct SimulatorDevicesRule: CleanupRule {
     public let id: RuleID = "simulator-devices"
     public let name = "Simulator devices"
-    public let category = JunkCategory.simulators
+    public let category = JunkCategory.developer
     public let risk = Risk.review
     public let explanation = "Each simulator device keeps its own data folder (apps, caches, photos). Devices whose runtime is gone are unusable and preselected. Others are listed by size and last use; deleting one is like wiping a phone, Xcode can recreate the device type any time."
 
@@ -114,7 +114,7 @@ public struct SimulatorDevicesRule: CleanupRule {
 public struct SimulatorRuntimesRule: CleanupRule {
     public let id: RuleID = "simulator-runtimes"
     public let name = "Simulator runtimes"
-    public let category = JunkCategory.simulators
+    public let category = JunkCategory.developer
     public let risk = Risk.review
     public let explanation = "Downloaded simulator OS images (7-8 GB each). A runtime that no simulator device uses is preselected. Xcode re-downloads a runtime from Settings > Components when you need it."
 

@@ -3,7 +3,7 @@ import Foundation
 public struct XcodeCachesRule: CleanupRule {
     public let id: RuleID = "xcode-caches"
     public let name = "Xcode side caches"
-    public let category = JunkCategory.xcode
+    public let category = JunkCategory.developer
     public let risk = Risk.safe
     public let explanation = "The clang module cache in your temp folder, Xcode's own cache, SwiftUI preview simulators, Interface Builder support, loose products and device logs. All rebuilt on demand. The coding-assistant models are shown but left unselected because re-downloading them is slow."
 

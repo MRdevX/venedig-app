@@ -3,7 +3,7 @@ import Foundation
 public struct ClaudeCodeScratchRule: CleanupRule {
     public let id: RuleID = "claude-code-scratch"
     public let name = "Claude Code scratch folders"
-    public let category = JunkCategory.systemTemp
+    public let category = JunkCategory.developer
     public let risk = Risk.review
     public let explanation = "Claude Code keeps a scratch folder per project under /private/tmp/claude-<uid>. Folders with no file changes for a week belong to finished sessions and are preselected; recent ones may still be in use."
 

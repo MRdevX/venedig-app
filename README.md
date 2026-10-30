@@ -1,8 +1,9 @@
 # Venedig
 
-Native macOS app that finds and removes developer junk: Xcode DerivedData, simulator
-devices and runtimes, Android images, Gradle/npm/pnpm caches, stale Claude Code worktrees,
-`node_modules` in dormant projects, and the usual temp-folder leftovers.
+Native macOS app that finds and removes junk, shown as one window of six panes: Developer
+(Xcode DerivedData, simulators, Android images, Gradle, stale Claude Code worktrees,
+`node_modules` in dormant projects), Caches, Unused apps, Downloads & installers, App
+leftovers, and Logs & temporary. Each pane is sized by what it holds.
 
 Swift 6 + SwiftUI, no sandbox, Developer-ID style signing. Everything goes to the Trash by
 default and is logged so it can be restored.
