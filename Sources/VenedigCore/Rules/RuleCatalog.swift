@@ -15,6 +15,7 @@ public enum RuleCatalog {
         GradleCachesRule(),
         PackageManagerCachesRule(),
         SDKManVersionsRule(),
+        HomebrewCleanupRule(),
         ClaudeWorktreesRule(),
         BuildArtifactsRule(),
         NodeCompileCacheRule(),
