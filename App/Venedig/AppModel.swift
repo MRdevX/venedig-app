@@ -39,7 +39,15 @@ final class AppModel {
     var searchText = ""
     var riskFilter: Risk?
     var selectedOnly = false
-    var cleanMode: CleanMode = .trash
+    var cleanMode: CleanMode {
+        didSet { UserDefaults.standard.set(cleanMode.rawValue, forKey: "cleanMode") }
+    }
+    var scanAtLaunch: Bool {
+        didSet { UserDefaults.standard.set(scanAtLaunch, forKey: "scanAtLaunch") }
+    }
+    var disabledRules: Set<RuleID> {
+        didSet { UserDefaults.standard.set(disabledRules.map(\.rawValue).sorted(), forKey: "disabledRules") }
+    }
     var showCleanSheet = false
     var showUndo = false
     var showFDASheet = false
@@ -65,6 +73,10 @@ final class AppModel {
     private var scanTask: Task<Void, Never>?
 
     init() {
+        let defaults = UserDefaults.standard
+        cleanMode = defaults.string(forKey: "cleanMode").flatMap(CleanMode.init(rawValue:)) ?? .trash
+        scanAtLaunch = defaults.object(forKey: "scanAtLaunch") as? Bool ?? true
+        disabledRules = Set((defaults.stringArray(forKey: "disabledRules") ?? []).map(RuleID.init(rawValue:)))
         excludedPaths = Set(UserDefaults.standard.stringArray(forKey: "excludedPaths") ?? [])
         projectRoots = UserDefaults.standard.stringArray(forKey: "projectRoots")
             ?? [FileManager.default.homeDirectoryForCurrentUser.appending(path: "Develop").path]
@@ -78,7 +90,7 @@ final class AppModel {
         refreshStatus()
         if fdaStatus == .denied, !fdaDismissed {
             showFDASheet = true
-        } else {
+        } else if scanAtLaunch {
             scan()
         }
     }
@@ -104,9 +116,10 @@ final class AppModel {
         freedSinceScan = 0
         refreshStatus()
         let scanner = Scanner(context: ScanContext(paths: paths))
+        let ruleIDs = enabledRuleIDs
         let started = Date()
         scanTask = Task { [weak self] in
-            for await event in scanner.events() {
+            for await event in scanner.events(ruleIDs: ruleIDs) {
                 guard let self, !Task.isCancelled else { break }
                 switch event {
                 case .ruleStarted(let id):
@@ -142,7 +155,14 @@ final class AppModel {
     func error(for id: RuleID) -> RuleError? { errors.first { $0.ruleID == id } }
     var errorsSuggestFullDiskAccess: Bool { errors.contains(where: \.looksLikePermissionDenied) }
 
-    var ruleTotal: Int { RuleCatalog.all.count }
+    var enabledRuleIDs: Set<RuleID> { Set(RuleCatalog.all.map(\.id)).subtracting(disabledRules) }
+    func rules(in category: JunkCategory) -> [any CleanupRule] { RuleCatalog.rules(in: category).filter { !disabledRules.contains($0.id) } }
+    func isEnabled(_ id: RuleID) -> Bool { !disabledRules.contains(id) }
+    func setEnabled(_ id: RuleID, _ on: Bool) {
+        if on { disabledRules.remove(id) } else { disabledRules.insert(id) }
+    }
+
+    var ruleTotal: Int { enabledRuleIDs.count }
     var rulesDone: Int { finishedRules.count }
     var hasScanned: Bool { lastScan != nil }
 

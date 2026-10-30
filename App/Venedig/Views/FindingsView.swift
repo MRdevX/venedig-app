@@ -196,7 +196,13 @@ struct CategoryHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(RuleCatalog.rules(in: category), id: \.id) { rule in
+            if model.rules(in: category).isEmpty {
+                HStack {
+                    Text("All rules in this category are turned off.").font(.subheadline).foregroundStyle(.secondary)
+                    SettingsLink { Text("Rules settings…") }.controlSize(.small)
+                }
+            }
+            ForEach(model.rules(in: category), id: \.id) { rule in
                 HStack(alignment: .top, spacing: 8) {
                     if let error = model.error(for: rule.id) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).padding(.top, 2)
