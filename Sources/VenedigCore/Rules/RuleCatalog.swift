@@ -11,6 +11,7 @@ public enum RuleCatalog {
         SimulatorCachesRule(),
         AndroidImagesRule(),
         AndroidAVDSnapshotsRule(),
+        AndroidSDKRule(),
         GradleCachesRule(),
         PackageManagerCachesRule(),
         ClaudeWorktreesRule(),

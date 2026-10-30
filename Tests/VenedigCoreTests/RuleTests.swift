@@ -224,3 +224,17 @@ extension RuleTests {
         #expect(findings.allSatisfy { !$0.selectedByDefault && $0.risk == .review })
     }
 }
+
+extension RuleTests {
+    @Test func androidSDKListsOlderReleasesForReview() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        for p in ["build-tools/34.0.0/aapt", "build-tools/35.0.0/aapt", "platforms/android-34/android.jar", "platforms/android-35.0/android.jar", "ndk/28.2.1/x", "sources/android-35/a.java", ".temp/pkg.zip"] {
+            try fx.file("Library/Android/sdk/\(p)", bytes: 2000)
+        }
+        try fx.file(".android/cache/x", bytes: 2000)
+        let findings = try await AndroidSDKRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["build-tools 34.0.0", "platforms android-34", "sources android-35", "SDK download temp", "Android tools cache"])
+        #expect(findings.first { $0.name == "build-tools 34.0.0" }.map { !$0.selectedByDefault && $0.risk == .review } == true)
+        #expect(findings.first { $0.name == "SDK download temp" }.map { $0.selectedByDefault && $0.risk == .safe } == true)
+    }
+}
