@@ -139,9 +139,8 @@ struct BottomBar: View {
                 Label("Clean…", systemImage: "trash")
                     .frame(minWidth: 90)
             }
-            .keyboardShortcut(.defaultAction)
             .buttonStyle(.borderedProminent)
-            .disabled(model.selectedFindings.isEmpty || model.phase != .idle)
+            .disabled(!model.canClean)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)

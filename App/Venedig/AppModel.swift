@@ -200,6 +200,13 @@ final class AppModel {
         NSWorkspace.shared.activateFileViewerSelecting([f.url])
     }
 
+    func revealHighlighted() {
+        let urls = findings.filter { highlighted.contains($0.id) }.map(\.url)
+        if !urls.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(urls) }
+    }
+
+    var canClean: Bool { !selectedFindings.isEmpty && phase == .idle }
+
     var selectedCommandCount: Int { selectedFindings.filter { if case .command = $0.action { true } else { false } }.count }
 
     func clean() {
