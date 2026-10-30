@@ -139,12 +139,16 @@ final class AppModel {
         if on { selected.insert(id) } else { selected.remove(id) }
     }
 
-    func selectAllSafe() {
-        for f in findings(in: selectedCategory) where f.risk != .destructive { selected.insert(f.id) }
+    func selectAllSafe(in category: JunkCategory?) {
+        for f in findings(in: category) where f.risk != .destructive { selected.insert(f.id) }
     }
 
-    func selectDefaults() {
-        selected = Set(findings.filter(\.selectedByDefault).map(\.id))
+    func selectRecommended(in category: JunkCategory?) {
+        for f in findings(in: category) { setSelected(f.id, f.selectedByDefault) }
+    }
+
+    func deselectAll(in category: JunkCategory?) {
+        for f in findings(in: category) { selected.remove(f.id) }
     }
 
     func exclude(_ f: Finding) {

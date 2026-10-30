@@ -23,9 +23,9 @@ struct VenedigApp: App {
                     .keyboardShortcut(".", modifiers: .command)
                     .disabled(model.phase != .scanning)
                 Divider()
-                Button("Select All Safe Items") { model.selectAllSafe() }
+                Button("Select All Safe Items") { model.selectAllSafe(in: model.selectedCategory) }
                     .keyboardShortcut("a", modifiers: [.command, .shift])
-                Button("Deselect All") { model.selected.removeAll() }
+                Button("Deselect All") { model.deselectAll(in: model.selectedCategory) }
                 Divider()
                 Button("Undo History…") { model.showUndo = true }
             }

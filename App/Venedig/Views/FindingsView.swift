@@ -122,15 +122,9 @@ struct CategoryHeader: View {
                 }
             }
             HStack {
-                Button("Select all safe") {
-                    for f in model.findings(in: category) where f.risk != .destructive { model.setSelected(f.id, true) }
-                }
-                Button("Select recommended") {
-                    for f in model.findings(in: category) { model.setSelected(f.id, f.selectedByDefault) }
-                }
-                Button("Deselect all") {
-                    for f in model.findings(in: category) { model.setSelected(f.id, false) }
-                }
+                Button("Select all safe") { model.selectAllSafe(in: category) }
+                Button("Select recommended") { model.selectRecommended(in: category) }
+                Button("Deselect all") { model.deselectAll(in: category) }
                 Spacer()
                 Text("\(ByteFormat.string(model.selectedBytes(in: category))) selected")
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
