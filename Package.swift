@@ -30,7 +30,6 @@ let package = Package(
             name: "VenedigCoreTests",
             dependencies: ["VenedigCore"],
             path: "Tests/VenedigCoreTests",
-            resources: [.copy("Fixtures")],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
     ]
