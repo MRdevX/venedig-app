@@ -14,6 +14,14 @@ struct ContentView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { BottomBar() }
         .toolbar {
+            if model.phase == .scanning {
+                ToolbarItem(placement: .status) {
+                    ProgressView(value: Double(model.rulesDone), total: Double(max(1, model.ruleTotal)))
+                        .progressViewStyle(.linear)
+                        .frame(width: 120)
+                        .help("\(model.rulesDone) of \(model.ruleTotal) rules done")
+                }
+            }
             ToolbarItemGroup(placement: .primaryAction) {
                 if model.phase == .scanning {
                     Button { model.cancelScan() } label: { Label("Stop", systemImage: "stop.fill") }

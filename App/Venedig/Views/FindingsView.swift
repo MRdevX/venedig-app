@@ -16,11 +16,7 @@ struct FindingsView: View {
                 CategoryHeader(category: category)
             }
             if rows.isEmpty {
-                ContentUnavailableView {
-                    Label(model.phase == .scanning ? "Scanning…" : "Nothing found", systemImage: model.phase == .scanning ? "magnifyingglass" : "checkmark.circle")
-                } description: {
-                    Text(model.phase == .scanning ? "Results appear as each rule finishes." : "No junk in this category.")
-                }
+                emptyState
             } else {
                 table
             }
@@ -29,9 +25,51 @@ struct FindingsView: View {
         .navigationSubtitle(subtitle)
     }
 
+    private enum EmptyState { case neverScanned, scanning, nothingFound, allClean }
+
+    private var emptyState: some View {
+        let state: EmptyState = switch true {
+        case model.phase == .scanning: .scanning
+        case !model.hasScanned: .neverScanned
+        case model.freedSinceScan > 0 && model.findings.isEmpty: .allClean
+        default: .nothingFound
+        }
+        return Group {
+            switch state {
+            case .neverScanned:
+                ContentUnavailableView {
+                    Label("Not scanned yet", systemImage: "magnifyingglass")
+                } description: {
+                    Text("Scan this Mac to find developer junk.")
+                } actions: {
+                    Button("Scan Now") { model.scan() }.buttonStyle(.borderedProminent)
+                }
+            case .scanning:
+                ContentUnavailableView {
+                    Label("Scanning…", systemImage: "magnifyingglass")
+                } description: {
+                    Text("\(model.rulesDone) of \(model.ruleTotal) rules done. Results appear as each rule finishes.")
+                }
+            case .allClean:
+                ContentUnavailableView {
+                    Label("All clean", systemImage: "sparkles")
+                } description: {
+                    Text("Freed \(ByteFormat.string(model.freedSinceScan)) this session.")
+                }
+            case .nothingFound:
+                ContentUnavailableView {
+                    Label("Nothing found", systemImage: "checkmark.circle")
+                } description: {
+                    Text(category == nil ? "No developer junk on this Mac." : "No junk in this category.")
+                }
+            }
+        }
+    }
+
     private var subtitle: String {
         let total = ByteFormat.string(model.bytes(in: category))
-        if model.phase == .scanning { return "Scanning… \(total) so far" }
+        if model.phase == .scanning { return "\(model.rulesDone) of \(model.ruleTotal) rules · \(total) so far" }
+        if !model.hasScanned { return "Not scanned yet" }
         if let d = model.scanDuration { return "\(total) found in \(String(format: "%.0f", d)) s" }
         return total
     }

@@ -16,6 +16,7 @@ final class AppModel {
     var errors: [RuleError] = []
     var lastScan: Date?
     var scanDuration: TimeInterval?
+    var freedSinceScan: Int64 = 0
 
     var selectedCategory: JunkCategory?
     var cleanMode: CleanMode = .trash
@@ -77,6 +78,8 @@ final class AppModel {
         activeRules = []
         finishedRules = []
         errors = []
+        scanDuration = nil
+        freedSinceScan = 0
         refreshStatus()
         let scanner = Scanner(context: ScanContext(paths: paths))
         let started = Date()
@@ -112,6 +115,10 @@ final class AppModel {
         activeRules = []
         phase = .idle
     }
+
+    var ruleTotal: Int { RuleCatalog.all.count }
+    var rulesDone: Int { finishedRules.count }
+    var hasScanned: Bool { lastScan != nil }
 
     func findings(in category: JunkCategory?) -> [Finding] {
         guard let category else { return findings }
@@ -179,6 +186,7 @@ final class AppModel {
                 Task { @MainActor in self.handleCleanEvent(event) }
             }
             lastClean = report
+            freedSinceScan += report.freedBytes
             let removed = Set(report.items.filter { $0.freedBytes > 0 }.map(\.finding.id))
             findings.removeAll { removed.contains($0.id) }
             selected.subtract(removed)
