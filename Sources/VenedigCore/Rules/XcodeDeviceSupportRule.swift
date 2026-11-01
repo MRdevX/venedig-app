@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public struct XcodeDeviceSupportRule: CleanupRule {
     public let id: RuleID = "xcode-device-support"

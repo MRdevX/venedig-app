@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public struct XcodeCachesRule: CleanupRule {
     public let id: RuleID = "xcode-caches"

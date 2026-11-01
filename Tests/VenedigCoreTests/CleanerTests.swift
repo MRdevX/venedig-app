@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import VenedigModel
 @testable import VenedigCore
 
 @Suite struct CleanerTests {

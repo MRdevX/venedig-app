@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public enum SimCtl {
     public struct DeviceList: Decodable, Sendable {

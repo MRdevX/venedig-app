@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public struct XcodeArchivesRule: CleanupRule {
     public let id: RuleID = "xcode-archives"

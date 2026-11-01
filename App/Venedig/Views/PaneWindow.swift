@@ -1,5 +1,6 @@
 import SwiftUI
 import VenedigCore
+import VenedigModel
 
 enum PaneMode { case overview, cleaning, done }
 

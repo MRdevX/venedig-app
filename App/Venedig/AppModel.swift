@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import Observation
 import VenedigCore
+import VenedigModel
 
 struct AppAlert: Identifiable {
     let id = UUID()

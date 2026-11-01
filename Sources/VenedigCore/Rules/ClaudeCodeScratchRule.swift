@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public struct ClaudeCodeScratchRule: CleanupRule {
     public let id: RuleID = "claude-code-scratch"

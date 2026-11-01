@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public struct DownloadsInstallersRule: CleanupRule {
     public let id: RuleID = "downloads-installers"

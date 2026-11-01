@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 enum AndroidAVD {
     struct Info { let name: String; let dir: URL; let imageDir: String? }

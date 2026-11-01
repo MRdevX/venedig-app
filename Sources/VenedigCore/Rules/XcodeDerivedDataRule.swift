@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public struct XcodeDerivedDataRule: CleanupRule {
     public let id: RuleID = "xcode-derived-data"

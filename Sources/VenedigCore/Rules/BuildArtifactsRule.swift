@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 // A folder is only junk next to a marker that proves it is generated output; `build` alone can be source.
 public struct BuildArtifactsRule: CleanupRule {

@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public struct HomebrewCleanupRule: CleanupRule {
     public let id: RuleID = "homebrew-cleanup"

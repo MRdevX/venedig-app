@@ -1,6 +1,7 @@
 import ArgumentParser
 import Foundation
 import VenedigCore
+import VenedigModel
 
 @main
 struct Venedig: AsyncParsableCommand {

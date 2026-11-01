@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public struct SimulatorCachesRule: CleanupRule {
     public let id: RuleID = "simulator-caches"

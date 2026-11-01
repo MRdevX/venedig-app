@@ -1,5 +1,6 @@
 import SwiftUI
 import VenedigCore
+import VenedigModel
 
 struct ChooseView: View {
     @Environment(AppModel.self) private var model

@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public struct JetBrainsCachesRule: CleanupRule {
     public let id: RuleID = "jetbrains-caches"

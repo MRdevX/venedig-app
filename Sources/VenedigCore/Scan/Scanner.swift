@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public actor Scanner {
     public let rules: [any CleanupRule]

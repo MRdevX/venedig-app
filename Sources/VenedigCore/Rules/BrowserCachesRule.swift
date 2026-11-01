@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public struct BrowserCachesRule: CleanupRule {
     public let id: RuleID = "browser-caches"

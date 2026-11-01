@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public struct DockerRule: CleanupRule {
     public let id: RuleID = "docker-reclaimable"

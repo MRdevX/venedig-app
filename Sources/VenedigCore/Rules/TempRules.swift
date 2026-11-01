@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public struct NodeCompileCacheRule: CleanupRule {
     public let id: RuleID = "node-compile-cache"

@@ -1,5 +1,6 @@
 import SwiftUI
 import VenedigCore
+import VenedigModel
 
 struct SettingsView: View {
     var body: some View {

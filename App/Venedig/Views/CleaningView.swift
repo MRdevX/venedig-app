@@ -1,5 +1,6 @@
 import SwiftUI
 import VenedigCore
+import VenedigModel
 
 struct CleaningView: View {
     @Environment(AppModel.self) private var model
