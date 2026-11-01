@@ -11,6 +11,13 @@ struct AppAlert: Identifiable {
     let message: String
 }
 
+struct TrashError: Error {
+    static let automationDenied = -1743
+
+    let code: Int?
+    let message: String
+}
+
 struct SelectedGroup: Identifiable {
     let rule: any CleanupRule
     let findings: [Finding]
@@ -387,13 +394,23 @@ final class AppModel {
     }
 
     func emptyTrash() {
+        do {
+            try emptyTrashWithFinder()
+        } catch {
+            alert = AppAlert(title: "Could not empty the Trash", message: error.message)
+        }
+    }
+
+    func emptyTrashWithFinder() throws(TrashError) {
+        defer { refreshStatus() }
         let script = NSAppleScript(source: "tell application \"Finder\" to empty trash")
         var error: NSDictionary?
         script?.executeAndReturnError(&error)
-        if let error {
-            alert = AppAlert(title: "Could not empty the Trash", message: error[NSAppleScript.errorMessage] as? String ?? "Finder did not respond.")
-        }
-        refreshStatus()
+        guard let error else { return }
+        throw TrashError(
+            code: error[NSAppleScript.errorNumber] as? Int,
+            message: error[NSAppleScript.errorMessage] as? String ?? "Finder did not respond."
+        )
     }
 }
 
