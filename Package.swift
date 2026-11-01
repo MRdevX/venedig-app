@@ -7,6 +7,7 @@ let package = Package(
     products: [
         .library(name: "VenedigModel", targets: ["VenedigModel"]),
         .library(name: "VenedigCore", targets: ["VenedigCore"]),
+        .library(name: "VenedigRemote", targets: ["VenedigRemote"]),
         .executable(name: "venedig", targets: ["venedig-cli"]),
     ],
     dependencies: [
@@ -24,6 +25,12 @@ let package = Package(
             path: "Sources/VenedigCore",
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        .target(
+            name: "VenedigRemote",
+            dependencies: ["VenedigModel"],
+            path: "Sources/VenedigRemote",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
         .executableTarget(
             name: "venedig-cli",
             dependencies: [
@@ -38,6 +45,12 @@ let package = Package(
             name: "VenedigCoreTests",
             dependencies: ["VenedigCore", "VenedigModel"],
             path: "Tests/VenedigCoreTests",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "VenedigRemoteTests",
+            dependencies: ["VenedigRemote", "VenedigModel"],
+            path: "Tests/VenedigRemoteTests",
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
     ]
