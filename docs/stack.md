@@ -4,6 +4,7 @@
 | --------- | ------- | ---- |
 | Swift | 6.4 toolchain, language mode 6 (`Package.swift`) | https://docs.swift.org/swift-book/ |
 | macOS deployment target | 15.0 | https://developer.apple.com/documentation/macos-release-notes |
+| iOS / iPadOS deployment target | 18.0 (`Package.swift`, `App/project.yml`) | https://developer.apple.com/documentation/ios-ipados-release-notes |
 | SwiftUI | macOS 15 SDK | https://developer.apple.com/documentation/swiftui |
 | Swift Testing | bundled with Xcode 16+ | https://developer.apple.com/documentation/testing |
 | swift-argument-parser | 1.5+ (`Package.resolved`) | https://swiftpackageindex.com/apple/swift-argument-parser/documentation |
@@ -24,9 +25,23 @@
 | `brew cleanup -n --prune=all` | size of Homebrew's own cleanup, run for real at clean time | `brew help cleanup` |
 | `docker system df --format '{{json .}}'` | reclaimable images, build cache and volumes | https://docs.docker.com/reference/cli/docker/system/df/ |
 
+## Platform APIs the remote depends on
+
+| API | Used for | Reference |
+| --- | -------- | --------- |
+| `NWListener`, `NWConnection`, `NWBrowser` (`.bonjourWithTXTRecord`) | Mac listens, phone finds and connects (DR-0005) | https://developer.apple.com/documentation/network |
+| `sec_protocol_options_add_pre_shared_key`, `TLS_ECDHE_PSK_WITH_CHACHA20_POLY1305_SHA256`, TLS 1.2 | encrypted link keyed by the pairing code or host key | `Security/SecProtocolOptions.h` |
+| CryptoKit `HMAC<SHA256>`, `SymmetricKey` | derive the pairing key, make the host key | https://developer.apple.com/documentation/cryptokit |
+| `SecItem*` generic passwords | store the host key on both sides; the Mac uses the login keychain because the unsandboxed app has no `application-identifier` for the data protection keychain | https://developer.apple.com/documentation/security/keychain-services |
+| `NSLocalNetworkUsageDescription`, `NSBonjourServices` | local network prompt on iOS and macOS | https://developer.apple.com/documentation/bundleresources/information-property-list/nsbonjourservices |
+
 ## House conventions for this stack
 
 - The engine (`VenedigCore`) imports Foundation and Darwin only; AppKit lives in `App/`.
+- `VenedigModel` and `VenedigRemote` build for macOS and iOS: no AppKit, UIKit, `Process` or
+  `sysctl`. The iOS app links only these two.
+- Frames on the wire are a 4-byte big-endian length followed by JSON. WebSocket on top of
+  TLS-PSK aborts in Network.framework (DR-0005).
 - Concurrency: `Scanner` and `Cleaner` are actors; the app model is `@MainActor @Observable`.
   Blocking file-system walks run on a GCD queue and bridge back with a continuation.
 - External tools run through `Shell.run([...])` with an argv array, never a shell string.

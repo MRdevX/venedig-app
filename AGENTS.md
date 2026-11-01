@@ -1,8 +1,10 @@
 # Venedig, agent guide
 
-Native macOS app that finds and removes developer junk. One SwiftPM package at the repo root
-holds the engine (`VenedigCore`) and the CLI (`venedig`); the SwiftUI app in `App/` is an Xcode
-project generated from `App/project.yml` with xcodegen.
+Native macOS app that finds and removes developer junk, plus an iPhone and iPad app that controls
+it over the local network (DR-0005). One SwiftPM package at the repo root holds the shared model
+(`VenedigModel`), the engine (`VenedigCore`), the wire protocol (`VenedigRemote`) and the CLI
+(`venedig`); the SwiftUI app in `App/` is an Xcode project generated from `App/project.yml`
+with xcodegen.
 
 ## House rules
 
@@ -31,13 +33,16 @@ vendored copy drifts from `.agents/house-rules.lock.json`.
 
 | Folder | What lives there |
 | ------ | ---------------- |
-| `Sources/VenedigCore/Model` | `Finding`, `JunkCategory`, `Risk`, `CleanupRule`, `Paths`, scan and clean contexts |
+| `Sources/VenedigModel` | `Finding`, `JunkCategory`, `Risk`, `CleanMode`, byte formatting; builds for macOS and iOS |
+| `Sources/VenedigCore/Model` | `CleanupRule`, `Paths`, scan and clean contexts, `ScanReport` |
 | `Sources/VenedigCore/Scan` | `DirectoryWalker` (fts), `Scanner` actor |
 | `Sources/VenedigCore/Rules` | one `CleanupRule` per file plus `RuleCatalog` |
 | `Sources/VenedigCore/Clean` | `Cleaner` actor, `PathPolicy`, undo log |
 | `Sources/VenedigCore/System` | `Shell`, `ProcessList`, `VolumeInfo`, `FullDiskAccess` |
+| `Sources/VenedigRemote` | phone↔Mac messages, TLS-PSK pairing, listener, browser, Keychain store |
 | `Sources/venedig-cli` | ArgumentParser commands over the engine |
 | `Tests/VenedigCoreTests` | Swift Testing suites; `Fixture` builds a throwaway home directory |
+| `Tests/VenedigRemoteTests` | wire encoding and loopback TLS-PSK handshakes |
 | `App/Venedig` | `AppModel` (`@Observable`, main actor) and SwiftUI views |
 
 ## Commands
@@ -61,3 +66,4 @@ make gate                          # everything above plus the house-rules lock 
   `.destructive` is never preselected.
 - `PathPolicy` is the last line of defence; a rule must not need it.
 - The engine imports Foundation and Darwin only. AppKit stays in `App/`.
+- `VenedigModel` and `VenedigRemote` must keep building for iOS.
