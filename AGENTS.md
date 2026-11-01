@@ -3,8 +3,8 @@
 Native macOS app that finds and removes developer junk, plus an iPhone and iPad app that controls
 it over the local network (DR-0005). One SwiftPM package at the repo root holds the shared model
 (`VenedigModel`), the engine (`VenedigCore`), the wire protocol (`VenedigRemote`) and the CLI
-(`venedig`); the SwiftUI app in `App/` is an Xcode project generated from `App/project.yml`
-with xcodegen.
+(`venedig`); both SwiftUI apps in `App/` live in one Xcode project generated from
+`App/project.yml` with xcodegen.
 
 ## House rules
 
@@ -25,7 +25,7 @@ vendored copy drifts from `.agents/house-rules.lock.json`.
 | Issue reference | `Fixes #123` in the PR Overview |
 | Extra PR sections | none |
 | Endpoint sources | none, Venedig has no HTTP API |
-| Slice layout | one rule per file in `Sources/VenedigCore/Rules/`, registered in `RuleCatalog`; shared engine in `Scan/`, `Clean/`, `System/`; app screens in `App/Venedig/Views/` |
+| Slice layout | one rule per file in `Sources/VenedigCore/Rules/`, registered in `RuleCatalog`; shared engine in `Scan/`, `Clean/`, `System/`; Mac screens in `App/Venedig/Views/`, Mac remote host in `App/Venedig/Remote/`, iOS screens in `App/VenedigMobile/Views/`, views both apps draw in `App/Shared/` |
 | Decision records | `docs/decisions/`, files named `NNNN-short-slug.md` |
 | Stack doc | `docs/stack.md` |
 
@@ -44,6 +44,9 @@ vendored copy drifts from `.agents/house-rules.lock.json`.
 | `Tests/VenedigCoreTests` | Swift Testing suites; `Fixture` builds a throwaway home directory |
 | `Tests/VenedigRemoteTests` | wire encoding and loopback TLS-PSK handshakes |
 | `App/Venedig` | `AppModel` (`@Observable`, main actor) and SwiftUI views |
+| `App/Venedig/Remote` | `RemoteHost` (serves paired phones from `AppModel`) and its settings tab |
+| `App/VenedigMobile` | iOS app: `RemoteModel` mirrors the Mac, screens for iPhone and iPad |
+| `App/Shared` | `Theme` and `PaneLayout`, compiled into both apps |
 
 ## Commands
 
@@ -51,7 +54,7 @@ vendored copy drifts from `.agents/house-rules.lock.json`.
 swift build && swift test          # engine, CLI, tests
 swift run venedig scan --all       # read-only scan of this Mac
 swift run venedig clean            # dry run; --yes to move to Trash
-make app                           # xcodegen + xcodebuild of the app
+make app                           # xcodegen + xcodebuild of the Mac and iOS apps
 make gate                          # everything above plus the house-rules lock check
 ```
 
@@ -66,4 +69,4 @@ make gate                          # everything above plus the house-rules lock 
   `.destructive` is never preselected.
 - `PathPolicy` is the last line of defence; a rule must not need it.
 - The engine imports Foundation and Darwin only. AppKit stays in `App/`.
-- `VenedigModel` and `VenedigRemote` must keep building for iOS.
+- `VenedigModel` and `VenedigRemote` must keep building for iOS; `make gate` builds the iOS app.
