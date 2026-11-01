@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import VenedigModel
 
 public struct CleanItemResult: Sendable {
     public enum Outcome: Sendable, Equatable {

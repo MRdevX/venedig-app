@@ -2,10 +2,19 @@ import AppKit
 import Foundation
 import Observation
 import VenedigCore
+import VenedigModel
+import VenedigRemote
 
 struct AppAlert: Identifiable {
     let id = UUID()
     let title: String
+    let message: String
+}
+
+struct TrashError: Error {
+    static let automationDenied = -1743
+
+    let code: Int?
     let message: String
 }
 
@@ -222,6 +231,28 @@ final class AppModel {
         findings(in: category).filter { selected.contains($0.id) }.reduce(0) { $0 + $1.bytes }
     }
 
+    var paneSummaries: [JunkCategory: PaneSummary] {
+        Dictionary(uniqueKeysWithValues: JunkCategory.allCases.map { ($0, paneSummary($0)) })
+    }
+
+    func paneSummary(_ category: JunkCategory) -> PaneSummary {
+        PaneSummary(
+            bytes: bytes(in: category),
+            safeBytes: safeBytes(in: category),
+            scanning: phase == .scanning && isCategoryScanning(category),
+            cleanTargetBytes: cleanTargetBytesByCategory[category] ?? 0,
+            cleanFreedBytes: cleanFreedBytesByCategory[category] ?? 0,
+            cleanFinished: finishedCategories.contains(category),
+            cleaningItem: cleanCurrent.flatMap { $0.category == category ? $0.name : nil },
+            freedInLastClean: freedBytes(in: category)
+        )
+    }
+
+    func openPane(_ category: JunkCategory) {
+        dismissDone()
+        selectedCategory = category
+    }
+
     func isCategoryScanning(_ category: JunkCategory) -> Bool {
         RuleCatalog.rules(in: category).contains { activeRules.contains($0.id) }
     }
@@ -265,7 +296,6 @@ final class AppModel {
     var cleanTargetCategories: [JunkCategory] {
         JunkCategory.allCases.filter { (cleanTargetBytesByCategory[$0] ?? 0) > 0 }
     }
-    func isCategoryCleaning(_ category: JunkCategory) -> Bool { cleanCurrent?.category == category }
 
     var selectedByRule: [SelectedGroup] {
         Dictionary(grouping: selectedFindings, by: \.ruleID)
@@ -364,13 +394,23 @@ final class AppModel {
     }
 
     func emptyTrash() {
+        do {
+            try emptyTrashWithFinder()
+        } catch {
+            alert = AppAlert(title: "Could not empty the Trash", message: error.message)
+        }
+    }
+
+    func emptyTrashWithFinder() throws(TrashError) {
+        defer { refreshStatus() }
         let script = NSAppleScript(source: "tell application \"Finder\" to empty trash")
         var error: NSDictionary?
         script?.executeAndReturnError(&error)
-        if let error {
-            alert = AppAlert(title: "Could not empty the Trash", message: error[NSAppleScript.errorMessage] as? String ?? "Finder did not respond.")
-        }
-        refreshStatus()
+        guard let error else { return }
+        throw TrashError(
+            code: error[NSAppleScript.errorNumber] as? Int,
+            message: error[NSAppleScript.errorMessage] as? String ?? "Finder did not respond."
+        )
     }
 }
 

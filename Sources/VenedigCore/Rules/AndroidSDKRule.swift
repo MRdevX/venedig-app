@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public struct AndroidSDKRule: CleanupRule {
     public let id: RuleID = "android-sdk-versions"

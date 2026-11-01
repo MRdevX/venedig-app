@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public struct SDKManVersionsRule: CleanupRule {
     public let id: RuleID = "sdkman-versions"

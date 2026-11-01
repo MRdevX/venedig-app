@@ -1,8 +1,10 @@
 # Venedig, agent guide
 
-Native macOS app that finds and removes developer junk. One SwiftPM package at the repo root
-holds the engine (`VenedigCore`) and the CLI (`venedig`); the SwiftUI app in `App/` is an Xcode
-project generated from `App/project.yml` with xcodegen.
+Native macOS app that finds and removes developer junk, plus an iPhone and iPad app that controls
+it over the local network (DR-0005). One SwiftPM package at the repo root holds the shared model
+(`VenedigModel`), the engine (`VenedigCore`), the wire protocol (`VenedigRemote`) and the CLI
+(`venedig`); both SwiftUI apps in `App/` live in one Xcode project generated from
+`App/project.yml` with xcodegen.
 
 ## House rules
 
@@ -23,7 +25,7 @@ vendored copy drifts from `.agents/house-rules.lock.json`.
 | Issue reference | `Fixes #123` in the PR Overview |
 | Extra PR sections | none |
 | Endpoint sources | none, Venedig has no HTTP API |
-| Slice layout | one rule per file in `Sources/VenedigCore/Rules/`, registered in `RuleCatalog`; shared engine in `Scan/`, `Clean/`, `System/`; app screens in `App/Venedig/Views/` |
+| Slice layout | one rule per file in `Sources/VenedigCore/Rules/`, registered in `RuleCatalog`; shared engine in `Scan/`, `Clean/`, `System/`; Mac screens in `App/Venedig/Views/`, Mac remote host in `App/Venedig/Remote/`, iOS screens in `App/VenedigMobile/Views/`, views both apps draw in `App/Shared/` |
 | Decision records | `docs/decisions/`, files named `NNNN-short-slug.md` |
 | Stack doc | `docs/stack.md` |
 
@@ -31,14 +33,20 @@ vendored copy drifts from `.agents/house-rules.lock.json`.
 
 | Folder | What lives there |
 | ------ | ---------------- |
-| `Sources/VenedigCore/Model` | `Finding`, `JunkCategory`, `Risk`, `CleanupRule`, `Paths`, scan and clean contexts |
+| `Sources/VenedigModel` | `Finding`, `JunkCategory`, `Risk`, `CleanMode`, byte formatting; builds for macOS and iOS |
+| `Sources/VenedigCore/Model` | `CleanupRule`, `Paths`, scan and clean contexts, `ScanReport` |
 | `Sources/VenedigCore/Scan` | `DirectoryWalker` (fts), `Scanner` actor |
 | `Sources/VenedigCore/Rules` | one `CleanupRule` per file plus `RuleCatalog` |
 | `Sources/VenedigCore/Clean` | `Cleaner` actor, `PathPolicy`, undo log |
 | `Sources/VenedigCore/System` | `Shell`, `ProcessList`, `VolumeInfo`, `FullDiskAccess` |
+| `Sources/VenedigRemote` | phone↔Mac messages, TLS-PSK pairing, listener, browser, Keychain store |
 | `Sources/venedig-cli` | ArgumentParser commands over the engine |
 | `Tests/VenedigCoreTests` | Swift Testing suites; `Fixture` builds a throwaway home directory |
+| `Tests/VenedigRemoteTests` | wire encoding and loopback TLS-PSK handshakes |
 | `App/Venedig` | `AppModel` (`@Observable`, main actor) and SwiftUI views |
+| `App/Venedig/Remote` | `RemoteHost` (serves paired phones from `AppModel`) and its settings tab |
+| `App/VenedigMobile` | iOS app: `RemoteModel` mirrors the Mac, screens for iPhone and iPad |
+| `App/Shared` | `Theme` and `PaneLayout`, compiled into both apps |
 
 ## Commands
 
@@ -46,7 +54,7 @@ vendored copy drifts from `.agents/house-rules.lock.json`.
 swift build && swift test          # engine, CLI, tests
 swift run venedig scan --all       # read-only scan of this Mac
 swift run venedig clean            # dry run; --yes to move to Trash
-make app                           # xcodegen + xcodebuild of the app
+make app                           # xcodegen + xcodebuild of the Mac and iOS apps
 make gate                          # everything above plus the house-rules lock check
 ```
 
@@ -61,3 +69,4 @@ make gate                          # everything above plus the house-rules lock 
   `.destructive` is never preselected.
 - `PathPolicy` is the last line of defence; a rule must not need it.
 - The engine imports Foundation and Darwin only. AppKit stays in `App/`.
+- `VenedigModel` and `VenedigRemote` must keep building for iOS; `make gate` builds the iOS app.

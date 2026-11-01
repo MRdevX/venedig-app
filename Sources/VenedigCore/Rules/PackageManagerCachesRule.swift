@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public struct PackageManagerCachesRule: CleanupRule {
     public let id: RuleID = "package-manager-caches"

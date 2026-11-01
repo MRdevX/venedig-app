@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public struct GradleCachesRule: CleanupRule {
     public let id: RuleID = "gradle-caches"

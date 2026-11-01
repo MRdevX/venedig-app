@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public protocol CleanupRule: Sendable {
     var id: RuleID { get }

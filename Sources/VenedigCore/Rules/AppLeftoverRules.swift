@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public struct ElectronUpdaterLeftoversRule: CleanupRule {
     public let id: RuleID = "electron-updater-leftovers"

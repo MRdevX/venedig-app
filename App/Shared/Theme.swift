@@ -1,5 +1,5 @@
 import SwiftUI
-import VenedigCore
+import VenedigModel
 
 enum Ink {
     static let ground = Color(red: 0.039, green: 0.051, blue: 0.078)

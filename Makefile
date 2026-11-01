@@ -14,6 +14,7 @@ test:
 app:
 	cd App && xcodegen generate
 	xcodebuild -project App/Venedig.xcodeproj -scheme Venedig -configuration Debug -derivedDataPath $(DERIVED) build -quiet
+	xcodebuild -project App/Venedig.xcodeproj -scheme "Venedig iOS" -destination 'generic/platform=iOS Simulator' -configuration Debug -derivedDataPath $(DERIVED) build -quiet
 
 house-rules-sync:
 	node $(HOUSE_RULES)/bin/house-rules.mjs sync --project=.

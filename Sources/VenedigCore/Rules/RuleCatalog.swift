@@ -1,4 +1,5 @@
 import Foundation
+import VenedigModel
 
 public enum RuleCatalog {
     public static let all: [any CleanupRule] = [

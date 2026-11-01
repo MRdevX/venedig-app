@@ -1,5 +1,6 @@
 import SwiftUI
 import VenedigCore
+import VenedigModel
 
 struct ChooseView: View {
     @Environment(AppModel.self) private var model
@@ -169,7 +170,7 @@ private struct PaneRail: View {
 
     var body: some View {
         GeometryReader { geo in
-            let heights = PaneWindow.heights(weights: JunkCategory.allCases.map { model.bytes(in: $0) }, total: geo.size.height, spacing: 1)
+            let heights = PaneLayout.heights(weights: JunkCategory.allCases.map { model.bytes(in: $0) }, total: geo.size.height, spacing: 1)
             VStack(spacing: 1) {
                 ForEach(Array(zip(JunkCategory.allCases, heights)), id: \.0) { category, height in
                     railCell(category, tall: height >= 80)

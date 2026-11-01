@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: com.targela
   deploymentTarget:
     macOS: "15.0"
+    iOS: "18.0"
   createIntermediateGroups: true
   generateEmptyDirectories: false
 packages:
@@ -14,9 +15,14 @@ targets:
     platform: macOS
     sources:
       - path: Venedig
+      - path: Shared
     dependencies:
       - package: venedig
         product: VenedigCore
+      - package: venedig
+        product: VenedigModel
+      - package: venedig
+        product: VenedigRemote
     info:
       path: Venedig/Info.plist
       properties:
@@ -25,6 +31,9 @@ targets:
         LSApplicationCategoryType: public.app-category.utilities
         NSHumanReadableCopyright: ""
         NSAppleEventsUsageDescription: Venedig asks Finder to empty the Trash when you choose Empty Trash.
+        NSLocalNetworkUsageDescription: Venedig lets your paired iPhone and iPad find this Mac on the local network.
+        NSBonjourServices:
+          - _venedig._tcp
     entitlements:
       path: Venedig/Venedig.entitlements
       properties:
@@ -43,3 +52,42 @@ targets:
         DEVELOPMENT_TEAM: BV2N3GMKLP
         COMBINE_HIDPI_IMAGES: YES
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  Venedig iOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: VenedigMobile
+      - path: Shared
+    dependencies:
+      - package: venedig
+        product: VenedigModel
+      - package: venedig
+        product: VenedigRemote
+    info:
+      path: VenedigMobile/Info.plist
+      properties:
+        CFBundleDisplayName: Venedig
+        CFBundleName: Venedig
+        NSLocalNetworkUsageDescription: Venedig finds your Mac on this Wi-Fi so you can scan and clean it from here.
+        NSBonjourServices:
+          - _venedig._tcp
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.targela.VenedigMobile
+        PRODUCT_NAME: Venedig
+        TARGETED_DEVICE_FAMILY: "1,2"
+        MARKETING_VERSION: 0.1.0
+        CURRENT_PROJECT_VERSION: 1
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: BV2N3GMKLP
