@@ -1,5 +1,4 @@
 import SwiftUI
-import VenedigCore
 import VenedigModel
 
 enum Ink {

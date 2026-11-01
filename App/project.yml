@@ -14,11 +14,14 @@ targets:
     platform: macOS
     sources:
       - path: Venedig
+      - path: Shared
     dependencies:
       - package: venedig
         product: VenedigCore
       - package: venedig
         product: VenedigModel
+      - package: venedig
+        product: VenedigRemote
     info:
       path: Venedig/Info.plist
       properties:
