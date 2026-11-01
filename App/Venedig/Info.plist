@@ -24,7 +24,13 @@
 	<string>public.app-category.utilities</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Venedig asks Finder to empty the Trash when you choose Empty Trash.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_venedig._tcp</string>
+	</array>
 	<key>NSHumanReadableCopyright</key>
 	<string></string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Venedig lets your paired iPhone and iPad find this Mac on the local network.</string>
 </dict>
 </plist>

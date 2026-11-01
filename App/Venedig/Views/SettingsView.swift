@@ -8,6 +8,7 @@ struct SettingsView: View {
             GeneralSettings().tabItem { Label("General", systemImage: "gear") }
             RulesSettings().tabItem { Label("Rules", systemImage: "list.bullet.rectangle") }
             LocationsSettings().tabItem { Label("Locations", systemImage: "folder") }
+            RemoteSettings().tabItem { Label("iPhone & iPad", systemImage: "ipad.and.iphone") }
         }
         .frame(width: 580, height: 480)
     }

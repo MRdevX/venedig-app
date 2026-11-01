@@ -30,6 +30,9 @@ targets:
         LSApplicationCategoryType: public.app-category.utilities
         NSHumanReadableCopyright: ""
         NSAppleEventsUsageDescription: Venedig asks Finder to empty the Trash when you choose Empty Trash.
+        NSLocalNetworkUsageDescription: Venedig lets your paired iPhone and iPad find this Mac on the local network.
+        NSBonjourServices:
+          - _venedig._tcp
     entitlements:
       path: Venedig/Venedig.entitlements
       properties:

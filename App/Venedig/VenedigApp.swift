@@ -3,7 +3,14 @@ import VenedigCore
 
 @main
 struct VenedigApp: App {
-    @State private var model = AppModel()
+    @State private var model: AppModel
+    @State private var remote: RemoteHost
+
+    init() {
+        let model = AppModel()
+        _model = State(initialValue: model)
+        _remote = State(initialValue: RemoteHost(model: model))
+    }
 
     var body: some Scene {
         WindowGroup("Venedig") {
@@ -43,6 +50,7 @@ struct VenedigApp: App {
         Settings {
             SettingsView()
                 .environment(model)
+                .environment(remote)
         }
     }
 }
