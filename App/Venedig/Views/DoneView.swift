@@ -64,7 +64,7 @@ struct DoneView: View {
             }
             .padding(.top, 30)
 
-            actions.padding(.top, 34)
+            GlassEffectContainer(spacing: 10) { VStack(spacing: 0) { actions } }.padding(.top, 34)
             Spacer(minLength: 20)
             DiskFooter(afterCleanup: trashPending ? report.trashedBytes : 0)
         }

@@ -83,6 +83,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.targela.VenedigMobile
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
         PRODUCT_NAME: Venedig
         TARGETED_DEVICE_FAMILY: "1,2"
         MARKETING_VERSION: 0.1.0

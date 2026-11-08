@@ -39,7 +39,7 @@ struct ChooseScreen: View {
                         .font(.system(size: 15))
                         .padding(.vertical, 10)
                         .padding(.horizontal, 12)
-                        .background(RoundedRectangle(cornerRadius: 8).stroke(Ink.muntin, lineWidth: 1))
+                        .background(RoundedRectangle(cornerRadius: 8).stroke(Ink.line, lineWidth: 1))
                         .padding(.top, 16)
 
                     Rectangle().fill(Ink.line).frame(height: 1).padding(.top, 16)
@@ -85,7 +85,7 @@ struct ChooseScreen: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
         }
-        .background(Ink.ground)
+        .background(.background)
     }
 }
 

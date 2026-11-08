@@ -1,5 +1,11 @@
 import SwiftUI
 import VenedigCore
+import VenedigModel
+
+enum SidebarItem: Hashable {
+    case overview
+    case pane(JunkCategory)
+}
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
@@ -7,26 +13,17 @@ struct ContentView: View {
 
     var body: some View {
         @Bindable var model = model
-        VStack(spacing: 0) {
-            header
-            Group {
-                switch model.screen {
-                case .overview: OverviewView()
-                case .choose(let category): ChooseView(category: category)
-                case .cleaning: CleaningView()
-                case .done(let report): DoneView(report: report)
-                }
-            }
-            .padding(.top, 12)
-            .padding(.leading, 36)
-            .padding(.trailing, 32)
-            .padding(.bottom, 32)
-            .animation(.easeInOut(duration: 0.2), value: screenKey)
+        NavigationSplitView {
+            Sidebar()
+                .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
+        } detail: {
+            detail
+                .toolbar { toolbar }
+                .navigationTitle(title)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Ink.ground)
-        .foregroundStyle(Ink.text)
+        .containerBackground(.thinMaterial, for: .window)
         .tint(Ink.mint)
+        .onExitCommand { if model.selectedCategory != nil { model.selectedCategory = nil } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refreshStatus() }
         .sheet(isPresented: $model.showFDASheet) { FullDiskAccessSheet() }
         .sheet(isPresented: $model.showCleanSheet) { CleanSheet() }
@@ -35,6 +32,32 @@ struct ContentView: View {
             Button("OK") {}
         } message: { a in
             Text(a.message)
+        }
+    }
+
+    private var detail: some View {
+        Group {
+            switch model.screen {
+            case .overview: OverviewView()
+            case .choose(let category): ChooseView(category: category)
+            case .cleaning: CleaningView()
+            case .done(let report): DoneView(report: report)
+            }
+        }
+        .padding(.top, 12)
+        .padding(.horizontal, 32)
+        .padding(.bottom, 28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(.easeInOut(duration: 0.2), value: screenKey)
+        .safeAreaBar(edge: .top) { NoticeCapsule() }
+    }
+
+    private var title: String {
+        switch model.screen {
+        case .overview: "Venedig"
+        case .choose(let c): c.title
+        case .cleaning: "Cleaning"
+        case .done: "Done"
         }
     }
 
@@ -47,41 +70,124 @@ struct ContentView: View {
         }
     }
 
-    private var header: some View {
-        HStack(spacing: 0) {
-            Color.clear.frame(width: 72)
-            if case .choose = model.screen {
-                Button {
-                    model.selectedCategory = nil
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "chevron.left").font(.system(size: 10, weight: .semibold))
-                        Text("Overview")
-                    }
-                }
-                .buttonStyle(HeaderButtonStyle())
-                .keyboardShortcut(.escape, modifiers: [])
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            if model.phase == .scanning {
+                Button("Stop Scan", systemImage: "stop.fill") { model.cancelScan() }
+            } else if model.hasScanned {
+                Button("Scan Again", systemImage: "arrow.clockwise") { model.scan() }
+                    .disabled(model.phase != .idle)
             }
-            Spacer()
-            if !model.errors.isEmpty {
-                Button("\(model.errors.count) check\(model.errors.count == 1 ? "" : "s") failed") { showErrors = true }
-                    .buttonStyle(HeaderButtonStyle())
+            Button("History", systemImage: "clock.arrow.circlepath") { model.showUndo = true }
+        }
+        if !model.errors.isEmpty || model.fdaStatus == .denied {
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+            ToolbarItemGroup(placement: .primaryAction) {
+                if !model.errors.isEmpty {
+                    Button {
+                        showErrors = true
+                    } label: {
+                        Label(counted(model.errors.count, "check") + " failed", systemImage: "exclamationmark.triangle")
+                            .labelStyle(.titleAndIcon)
+                    }
                     .foregroundStyle(Ink.gold)
                     .popover(isPresented: $showErrors) { ScanErrorsPopover() }
-            }
-            if model.fdaStatus == .denied {
-                Button("Full Disk Access off") { model.showFDASheet = true }
-                    .buttonStyle(HeaderButtonStyle())
+                }
+                if model.fdaStatus == .denied {
+                    Button {
+                        model.showFDASheet = true
+                    } label: {
+                        Label("Full Disk Access off", systemImage: "lock.shield")
+                            .labelStyle(.titleAndIcon)
+                    }
                     .foregroundStyle(Ink.gold)
+                }
             }
-            Button("Scan again") { model.scan() }
-                .buttonStyle(HeaderButtonStyle())
-                .disabled(model.phase != .idle)
-                .opacity(model.phase == .idle ? 1 : 0.4)
-            Button("History") { model.showUndo = true }.buttonStyle(HeaderButtonStyle())
-            SettingsLink { Text("Settings") }.buttonStyle(HeaderButtonStyle())
         }
-        .padding(.trailing, 10)
-        .frame(height: 52)
+    }
+}
+
+private struct Sidebar: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        List(selection: selection) {
+            Label("Overview", systemImage: "square.grid.2x2")
+                .tag(SidebarItem.overview)
+            Section("Panes") {
+                ForEach(JunkCategory.allCases) { category in
+                    row(category).tag(SidebarItem.pane(category))
+                }
+            }
+        }
+        .disabled(model.phase == .cleaning)
+    }
+
+    private var selection: Binding<SidebarItem?> {
+        Binding(
+            get: { model.selectedCategory.map(SidebarItem.pane) ?? .overview },
+            set: { item in
+                switch item {
+                case .pane(let category): model.openPane(category)
+                case .overview, nil:
+                    model.dismissDone()
+                    model.selectedCategory = nil
+                }
+            }
+        )
+    }
+
+    private func row(_ category: JunkCategory) -> some View {
+        let bytes = model.bytes(in: category)
+        let safe = model.safeBytes(in: category)
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Label(category.title, systemImage: category.symbol)
+                Spacer(minLength: 6)
+                if model.isCategoryScanning(category), model.phase == .scanning {
+                    ProgressView().controlSize(.mini)
+                } else if bytes > 0 {
+                    Text(ByteFormat.string(bytes)).monospacedDigit().foregroundStyle(.secondary)
+                }
+            }
+            if bytes > 0 {
+                SplitBar(segments: [
+                    .init(fraction: Double(safe) / Double(bytes), color: Ink.mint),
+                    .init(fraction: Double(bytes - safe) / Double(bytes), color: Ink.gold),
+                ], height: 3)
+                .padding(.leading, 26)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+private struct NoticeCapsule: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let notice = model.notice {
+            Text(notice)
+                .font(.system(size: 13, weight: .medium))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .glassEffect(.regular, in: Capsule())
+                .padding(.top, 6)
+                .transition(.move(edge: .top).combined(with: .opacity))
+        }
+    }
+}
+
+extension JunkCategory {
+    var symbol: String {
+        switch self {
+        case .developer: "hammer"
+        case .caches: "archivebox"
+        case .unusedApps: "app.dashed"
+        case .downloads: "arrow.down.circle"
+        case .appLeftovers: "shippingbox"
+        case .logsAndTemp: "doc.text"
+        }
     }
 }

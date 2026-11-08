@@ -2,24 +2,21 @@ import SwiftUI
 import VenedigModel
 
 enum Ink {
-    static let ground = Color(red: 0.039, green: 0.051, blue: 0.078)
-    static let pane = Color(red: 0.063, green: 0.078, blue: 0.118)
-    static let paneDim = Color(red: 0.047, green: 0.059, blue: 0.090)
-    static let paneRaised = Color(red: 0.090, green: 0.114, blue: 0.169)
-    static let muntin = Color(red: 0.149, green: 0.180, blue: 0.251)
-    static let line = Color(red: 0.110, green: 0.133, blue: 0.192)
-    static let track = Color(red: 0.090, green: 0.110, blue: 0.157)
-    static let used = Color(red: 0.227, green: 0.263, blue: 0.345)
-    static let text = Color(red: 0.925, green: 0.937, blue: 0.957)
-    static let textSoft = Color(red: 0.765, green: 0.788, blue: 0.839)
-    static let muted = Color(red: 0.549, green: 0.580, blue: 0.651)
-    static let faint = Color(red: 0.353, green: 0.384, blue: 0.459)
-    static let faintest = Color(red: 0.227, green: 0.263, blue: 0.345)
-    static let mint = Color(red: 0.490, green: 0.859, blue: 0.706)
-    static let mintButton = Color(red: 0.561, green: 0.910, blue: 0.773)
-    static let mintInk = Color(red: 0.024, green: 0.137, blue: 0.102)
-    static let mintFill = Color(red: 0.067, green: 0.165, blue: 0.137)
-    static let gold = Color(red: 0.851, green: 0.698, blue: 0.298)
+    static let text = Color.primary
+    static let textSoft = Color.primary.opacity(0.8)
+    static let muted = Color.secondary
+    static let faint = Color("Faint")
+    static let faintest = Color("Faintest")
+    static let pane = Color("Pane")
+    static let paneDim = Color("PaneDim")
+    static let paneRaised = Color("PaneRaised")
+    static let line = Color("Line")
+    static let track = Color("Track")
+    static let used = Color("Used")
+    static let mint = Color("Mint")
+    static let mintInk = Color("MintInk")
+    static let mintFill = Color("MintFill")
+    static let gold = Color("Gold")
 }
 
 extension Font {
@@ -147,9 +144,10 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.system(size: 16, weight: .semibold))
             .foregroundStyle(Ink.mintInk)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(Ink.mintButton.opacity(configuration.isPressed ? 0.85 : 1), in: RoundedRectangle(cornerRadius: 8))
-            .contentShape(RoundedRectangle(cornerRadius: 8))
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .contentShape(Capsule())
+            .glassEffect(.regular.tint(Ink.mint).interactive(), in: Capsule())
+            .opacity(configuration.isPressed ? 0.85 : 1)
     }
 }
 
@@ -158,20 +156,30 @@ struct GhostButtonStyle: ButtonStyle {
         configuration.label
             .font(.system(size: 15, weight: .medium))
             .foregroundStyle(Ink.text)
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .background(RoundedRectangle(cornerRadius: 8).stroke(Ink.muntin, lineWidth: 1))
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .contentShape(RoundedRectangle(cornerRadius: 8))
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Capsule())
+            .glassEffect(.regular.interactive(), in: Capsule())
+            .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
 
 struct TextLinkButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 14))
-            .foregroundStyle(configuration.isPressed ? Ink.text : Ink.muted)
-            .underline(true, color: Ink.faintest)
-            .contentShape(Rectangle())
+        TextLink(configuration: configuration)
+    }
+
+    private struct TextLink: View {
+        let configuration: Configuration
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: 14))
+                .foregroundStyle(configuration.isPressed || hovering ? Ink.text : Ink.muted)
+                .underline(true, color: hovering ? Ink.muted : Ink.faintest)
+                .contentShape(Rectangle())
+                .onHover { hovering = $0 }
+        }
     }
 }
 

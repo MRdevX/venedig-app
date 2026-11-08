@@ -16,7 +16,7 @@ struct PaneLayout: View {
     let lastCleanKeptItems: Bool
     let open: (JunkCategory) -> Void
 
-    private static let spacing: CGFloat = 1
+    private static let spacing: CGFloat = 6
     private static let heroAboveHeight: CGFloat = 230
 
     private func pane(_ category: JunkCategory) -> PaneSummary { panes[category] ?? PaneSummary() }
@@ -43,9 +43,6 @@ struct PaneLayout: View {
                 }
             }
         }
-        .background(Ink.muntin)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Ink.muntin, lineWidth: 1))
     }
 
     private func cell(_ category: JunkCategory, size: PaneSize) -> PaneCell {
@@ -100,6 +97,9 @@ struct PaneCell: View {
     let hasScanned: Bool
     let lastCleanKeptItems: Bool
     let open: () -> Void
+    @State private var hovering = false
+
+    private static let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
 
     var body: some View {
         Button { open() } label: {
@@ -107,13 +107,31 @@ struct PaneCell: View {
                 .padding(.horizontal, size == .hero ? 22 : 20)
                 .padding(.vertical, verticalPadding)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(background)
+                .background(hovering && canOpen ? Ink.paneRaised : background, in: Self.shape)
                 .overlay(alignment: .bottom) { sill }
-                .contentShape(Rectangle())
+                .clipShape(Self.shape)
+                .contentShape(Self.shape)
         }
         .buttonStyle(.plain)
         .disabled(!canOpen)
-        .accessibilityLabel("\(category.title), \(ByteFormat.string(bytes))")
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
+        .accessibilityLabel(category.title)
+        .accessibilityValue(accessibilityValue)
+    }
+
+    private var accessibilityValue: String {
+        switch state {
+        case .idle:
+            if pane.scanning { return "scanning" }
+            if bytes == 0 { return hasScanned ? "nothing found" : "not scanned yet" }
+            return "\(ByteFormat.string(bytes)), \(ByteFormat.string(safe)) safe, \(ByteFormat.string(review)) to look at"
+        case .cleaning(let freed, let target): return "cleaning, \(ByteFormat.string(freed)) of \(ByteFormat.string(target))"
+        case .waiting(let target): return "waiting to clean \(ByteFormat.string(target))"
+        case .cleared(let freed): return "cleared \(ByteFormat.string(freed))"
+        case .skipped: return "\(ByteFormat.string(bytes)), not included"
+        case .remaining(let left, let was): return "\(ByteFormat.string(left)) left of \(ByteFormat.string(was))"
+        }
     }
 
     private var bytes: Int64 { pane.bytes }
@@ -150,8 +168,8 @@ struct PaneCell: View {
 
     private var background: Color {
         switch state {
-        case .cleared: mode == .done ? Ink.ground : Ink.mintFill
-        case .remaining: Ink.ground
+        case .cleared: mode == .done ? Ink.paneDim : Ink.mintFill
+        case .remaining: Ink.paneDim
         case .skipped: Ink.paneDim
         case .idle: bytes == 0 && mode == .overview ? Ink.paneDim : (review > 0 && safe == 0 ? Ink.paneDim : Ink.pane)
         default: Ink.pane
@@ -253,8 +271,8 @@ struct PaneCell: View {
             Amount(bytes: bytes, size: pt, color: Ink.faint, unitColor: Ink.faint)
         case .remaining(let left, _):
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Amount(bytes: left, size: pt, color: Ink.faintest, unitColor: Ink.faintest)
-                Text("left").font(.system(size: max(12, pt * 0.3))).foregroundStyle(Ink.faintest)
+                Amount(bytes: left, size: pt, color: Ink.faint, unitColor: Ink.faint)
+                Text("left").font(.system(size: max(12, pt * 0.3))).foregroundStyle(Ink.faint)
             }
         }
     }
@@ -273,9 +291,8 @@ struct PaneCell: View {
                 } else if safe == 0 {
                     Text(category == .unusedApps ? "always your call" : "all of it needs your look").foregroundStyle(Ink.gold)
                 } else {
-                    (Text("\(ByteFormat.string(safe)) safe").foregroundStyle(Ink.mint)
-                        + Text(" · ").foregroundStyle(Ink.muted)
-                        + Text("\(ByteFormat.string(review)) to look at").foregroundStyle(Ink.gold))
+                    Text("\(Text("\(ByteFormat.string(safe)) safe").foregroundStyle(Ink.mint)) · \(Text("\(ByteFormat.string(review)) to look at").foregroundStyle(Ink.gold))")
+                        .foregroundStyle(Ink.muted)
                 }
             case .cleaning:
                 Text(pane.cleaningItem.map { "Moving \($0)" } ?? "Starting").foregroundStyle(Ink.muted).lineLimit(1)
@@ -283,7 +300,7 @@ struct PaneCell: View {
                 Text("waiting").foregroundStyle(Ink.muted)
             case .cleared:
                 if mode == .done {
-                    Text("was \(ByteFormat.string(pane.freedInLastClean))").foregroundStyle(Ink.faintest)
+                    Text("was \(ByteFormat.string(pane.freedInLastClean))").foregroundStyle(Ink.faint)
                 } else if review > 0 {
                     Text("cleared · \(ByteFormat.string(review)) left for you").foregroundStyle(Ink.mint)
                 } else {
@@ -292,8 +309,8 @@ struct PaneCell: View {
             case .skipped:
                 Text("not included, still your call").foregroundStyle(Ink.muted)
             case .remaining(_, let was):
-                (Text("was \(ByteFormat.string(was)) · ").foregroundStyle(Ink.faintest)
-                    + Text("the rest is your call").foregroundStyle(Ink.gold))
+                Text("was \(ByteFormat.string(was)) · \(Text("the rest is your call").foregroundStyle(Ink.gold))")
+                    .foregroundStyle(Ink.faint)
             }
         }
         .font(.system(size: 12))

@@ -76,7 +76,7 @@ struct CleanSheet: View {
             }
             if !destructive.isEmpty {
                 Label("\(counted(destructive.count, "item")) you ticked may hold uncommitted work or be hard to recreate.", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Ink.gold)
             }
             if model.cleanMode == .permanent {
                 Label("Permanent deletion cannot be undone.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
@@ -120,7 +120,7 @@ struct UndoView: View {
                                 Spacer()
                                 Text(ByteFormat.string(e.bytes)).monospacedDigit().foregroundStyle(.secondary)
                                 if e.canRestore {
-                                    Button("Restore") { model.restore([e]); reload() }
+                                    Button("Restore") { model.restoreFromHistory([e]); reload() }
                                 } else {
                                     Text(e.trashed == nil ? "Deleted" : "Gone").font(.caption).foregroundStyle(.tertiary)
                                 }
@@ -132,7 +132,7 @@ struct UndoView: View {
                             Text(ByteFormat.string(session.bytes)).monospacedDigit().foregroundStyle(.secondary)
                             Spacer()
                             if session.entries.contains(where: \.canRestore) {
-                                Button("Restore all") { model.restore(session.entries); reload() }
+                                Button("Restore all") { model.restoreFromHistory(session.entries); reload() }
                                     .controlSize(.small)
                             }
                         }

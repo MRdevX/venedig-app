@@ -1,5 +1,6 @@
 import SwiftUI
 import VenedigCore
+import VenedigModel
 
 @main
 struct VenedigApp: App {
@@ -16,14 +17,25 @@ struct VenedigApp: App {
         WindowGroup("Venedig") {
             ContentView()
                 .environment(model)
-                .preferredColorScheme(.dark)
-                .frame(minWidth: 1040, minHeight: 680)
+                .frame(minWidth: 1120, minHeight: 680)
                 .task { model.start() }
         }
-        .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1180, height: 760)
+        .windowToolbarStyle(.unified)
+        .windowBackgroundDragBehavior(.enabled)
+        .defaultSize(width: 1280, height: 780)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(after: .sidebar) {
+                Divider()
+                Button("Overview") { model.dismissDone(); model.selectedCategory = nil }
+                    .keyboardShortcut("0", modifiers: .command)
+                    .disabled(model.phase == .cleaning)
+                ForEach(Array(JunkCategory.allCases.enumerated()), id: \.element) { index, category in
+                    Button(category.title) { model.openPane(category) }
+                        .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+                        .disabled(model.phase == .cleaning)
+                }
+            }
             CommandMenu("Scan") {
                 Button("Scan Now") { model.scan() }
                     .keyboardShortcut("r", modifiers: .command)
