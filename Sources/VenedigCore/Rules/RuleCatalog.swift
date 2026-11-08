@@ -36,6 +36,8 @@ public enum RuleCatalog {
         AppCachesRule(),
         IOSBackupsRule(),
         MailDownloadsRule(),
+        EditorCachesRule(),
+        ToolchainVersionsRule(),
     ]
 
     public static func rule(_ id: RuleID) -> (any CleanupRule)? {

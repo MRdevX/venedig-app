@@ -374,6 +374,29 @@ extension RuleTests {
         #expect(findings.count == 1 && findings[0].selectedByDefault)
     }
 
+    @Test func editorCachesKeepTheExtensionVersionInUse() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Application Support/Code/CachedExtensionVSIXs/x.vsix", bytes: 3000)
+        try fx.file("Library/Application Support/Code/Cache/x", bytes: 3000)
+        for v in ["ms-python.python-2024.1.0-darwin-arm64", "ms-python.python-2024.2.0-darwin-arm64", "esbenp.prettier-vscode-10.1.0", "esbenp.prettier-vscode-11.0.0"] {
+            try fx.file(".vscode/extensions/\(v)/package.json", bytes: 1000)
+        }
+        try fx.file(".vscode/extensions/extensions.json", content: #"[{"relativeLocation":"ms-python.python-2024.2.0-darwin-arm64"},{"relativeLocation":"esbenp.prettier-vscode-10.1.0"}]"#)
+        let findings = try await EditorCachesRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["VS Code CachedExtensionVSIXs", "VS Code · ms-python.python-2024.1.0-darwin-arm64", "VS Code · esbenp.prettier-vscode-11.0.0"])
+    }
+
+    @Test func toolchainVersionsKeepDefaultAndNewest() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        for v in ["v18.20.0", "v20.11.1", "v22.3.0"] { try fx.file(".nvm/versions/node/\(v)/bin/node", bytes: 2000) }
+        try fx.file(".nvm/alias/default", content: "20\n")
+        for v in ["3.11.9", "3.12.4"] { try fx.file(".pyenv/versions/\(v)/bin/python", bytes: 2000) }
+        try fx.file(".pyenv/version", content: "system\n")
+        let findings = try await ToolchainVersionsRule().scan(fx.context)
+        #expect(findings.map(\.name) == ["Node v18.20.0 (nvm)"])
+        #expect(findings.first.map { !$0.selectedByDefault && $0.detail == "nvm default is v20.11.1, newest is v22.3.0" } == true)
+    }
+
     @Test func packageCachesIncludeNewTools() async throws {
         let fx = try Fixture(); defer { fx.remove() }
         for rel in [".bun/install/cache/x", "Library/Caches/deno/x", "Library/Caches/org.carthage.CarthageKit/x", ".terraform.d/plugin-cache/x"] {
