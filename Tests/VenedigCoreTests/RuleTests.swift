@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import VenedigModel
 @testable import VenedigCore
 
 @Suite struct RuleTests {
@@ -429,5 +430,40 @@ extension RuleTests {
         }
         let findings = try await PackageManagerCachesRule().scan(fx.context)
         #expect(Set(findings.map(\.name)) == ["Bun cache", "Deno cache", "Carthage cache", "Terraform plugin cache"])
+    }
+}
+
+extension RuleTests {
+    static let rulesThatRunTools: Set<RuleID> = ["homebrew-cleanup", "docker-reclaimable", "simulator-devices", "simulator-runtimes"]
+
+    @Test func noPathIsReportedByTwoRules() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.app("Tool", bundleID: "com.example.Tool")
+        try fx.app("Cursor", bundleID: "com.todesktop.cursor")
+        for rel in [
+            "Library/Caches/Google/Chrome/Default/Cache/x", "Library/Caches/Google/AndroidStudio2026.1/x", "Library/Caches/JetBrains/IntelliJIdea/x",
+            "Library/Caches/com.example.Tool/x", "Library/Caches/com.gone.Editor/x", "Library/Caches/com.example.Tool.ShipIt/x",
+            "Library/Caches/Homebrew/x", "Library/Caches/deno/x", "Library/Caches/Yarn/x", "Library/Caches/com.apple.dt.Xcode/x",
+            "Library/Application Support/Cursor/Code Cache/x", "Library/Application Support/Cursor/logs/x", "Library/Application Support/Code/CachedExtensionVSIXs/x",
+            "Library/Application Support/com.gone.Editor/x", "Library/Application Support/com.gone.Chat/Code Cache/x",
+            "Library/Application Support/MobileSync/Backup/ABC/Manifest.db", "Library/Containers/com.apple.mail/Data/Library/Mail Downloads/x",
+            "Library/Containers/com.gone.Editor/x", "Library/Logs/DiagnosticReports/x.ips", "Library/Logs/JetBrains/x", "Library/Logs/Google/AndroidStudio2026.1/x",
+            "Library/Logs/Tool/x", ".nvm/.cache/x", ".nvm/versions/node/v18.0.0/x", ".nvm/versions/node/v20.0.0/x",
+            "Downloads/Tool.dmg", "Downloads/photos.zip", ".vscode/extensions/a.b-1.0.0/x", ".vscode/extensions/a.b-2.0.0/x",
+        ] {
+            try fx.file(rel, bytes: 2000)
+        }
+        let rules = RuleCatalog.all.filter { !Self.rulesThatRunTools.contains($0.id) }
+        try fx.file("Downloads/old.pdf", bytes: 2000)
+        let report = await Scanner(rules: rules, context: fx.context(daysFromNow: 200)).scan()
+        #expect(report.errors.isEmpty, "\(report.errors)")
+        let urls = report.findings.map { ($0.ruleID, $0.url.standardizedFileURL.path) }
+        for (i, a) in urls.enumerated() {
+            for b in urls[(i + 1)...] {
+                let overlap = a.1 == b.1 || a.1.hasPrefix(b.1 + "/") || b.1.hasPrefix(a.1 + "/")
+                #expect(!overlap, "\(a.0) \(a.1) overlaps \(b.0) \(b.1)")
+            }
+        }
+        #expect(Set(report.findings.map(\.ruleID)).count >= 12)
     }
 }
