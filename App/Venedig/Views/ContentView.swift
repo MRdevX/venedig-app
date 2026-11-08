@@ -21,7 +21,6 @@ struct ContentView: View {
                 .toolbar { toolbar }
                 .navigationTitle(title)
         }
-        .containerBackground(.thinMaterial, for: .window)
         .tint(Ink.mint)
         .onExitCommand { if model.selectedCategory != nil { model.selectedCategory = nil } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refreshStatus() }
@@ -50,6 +49,7 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(.easeInOut(duration: 0.2), value: screenKey)
         .safeAreaBar(edge: .top) { NoticeCapsule() }
+        .background { BehindWindowBlur().ignoresSafeArea() }
     }
 
     private var title: String {
@@ -190,4 +190,16 @@ extension JunkCategory {
         case .logsAndTemp: "doc.text"
         }
     }
+}
+
+private struct BehindWindowBlur: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .underWindowBackground
+        view.blendingMode = .behindWindow
+        view.state = .followsWindowActiveState
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
