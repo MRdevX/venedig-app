@@ -63,7 +63,7 @@ public struct BuildArtifactsRule: CleanupRule {
                             lastUsed: last,
                             selectedByDefault: stale
                         ) { out.append(f) }
-                        continue // never descend into artifact folders
+                        continue
                     }
                     if depth < maxDepth, !n.hasPrefix(".") {
                         frontier.append((child, depth + 1))
