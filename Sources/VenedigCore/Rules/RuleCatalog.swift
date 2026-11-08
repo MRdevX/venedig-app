@@ -31,6 +31,11 @@ public enum RuleCatalog {
         DownloadsInstallersRule(),
         ElectronUpdaterLeftoversRule(),
         OrphanedAppDataRule(),
+        UserLogsRule(),
+        DiagnosticReportsRule(),
+        AppCachesRule(),
+        IOSBackupsRule(),
+        MailDownloadsRule(),
     ]
 
     public static func rule(_ id: RuleID) -> (any CleanupRule)? {

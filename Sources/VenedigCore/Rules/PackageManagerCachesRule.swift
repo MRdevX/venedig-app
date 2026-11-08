@@ -43,6 +43,11 @@ public struct PackageManagerCachesRule: CleanupRule {
         Entry(rel: ".terraform.d/plugin-cache", name: "Terraform plugin cache", detail: "Providers, re-downloaded by `terraform init`", risk: .safe, selected: true),
     ]
 
+    static var claimedCacheFolders: Set<String> {
+        let prefix = "Library/Caches/"
+        return Set(entries.map(\.rel).filter { $0.hasPrefix(prefix) }.compactMap { $0.dropFirst(prefix.count).split(separator: "/").first.map(String.init) })
+    }
+
     public func scan(_ ctx: ScanContext) async throws -> [Finding] {
         var out: [Finding] = []
         for e in Self.entries {

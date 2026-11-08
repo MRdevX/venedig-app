@@ -22,6 +22,10 @@ enum Browsers {
         Browser(bundlePrefix: "org.mozilla.firefox", process: "firefox", title: "Firefox", cacheDir: "Firefox/Profiles"),
     ]
 
+    static var cacheFolders: Set<String> {
+        Set(all.compactMap { $0.cacheDir.split(separator: "/").first.map(String.init) })
+    }
+
     static func matching(bundleName: String) -> Browser? {
         all.first { bundleName.hasPrefix($0.bundlePrefix) }
     }

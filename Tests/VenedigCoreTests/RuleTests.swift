@@ -323,6 +323,57 @@ extension RuleTests {
         #expect(findings.allSatisfy { !$0.selectedByDefault && $0.risk == .review && $0.detail == "No installed app uses com.gone.Editor" })
     }
 
+    @Test func userLogsPreselectOnlyQuietLogsAndSkipClaimedFolders() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let old = try fx.file("Library/Logs/Quiet/app.log", bytes: 2000)
+        try fx.touch(old, daysAgo: 30)
+        try fx.touch(old.deletingLastPathComponent(), daysAgo: 30)
+        try fx.file("Library/Logs/Busy/app.log", bytes: 2000)
+        try fx.file("Library/Logs/DiagnosticReports/x.ips", bytes: 2000)
+        try fx.file("Library/Logs/JetBrains/idea.log", bytes: 2000)
+        let findings = try await UserLogsRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["Quiet", "Busy"])
+        #expect(findings.first { $0.name == "Quiet" }?.selectedByDefault == true)
+        #expect(findings.first { $0.name == "Busy" }?.selectedByDefault == false)
+    }
+
+    @Test func diagnosticReportsAreOneSafePreselectedFinding() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Logs/DiagnosticReports/a.ips", bytes: 2000)
+        try fx.file("Library/Logs/DiagnosticReports/b.ips", bytes: 2000)
+        let findings = try await DiagnosticReportsRule().scan(fx.context)
+        #expect(findings.count == 1 && findings[0].detail == "2 reports" && findings[0].selectedByDefault && findings[0].risk == .safe)
+    }
+
+    @Test func appCachesSkipFoldersOtherRulesClaim() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.app("Tool", bundleID: "com.example.Tool")
+        for rel in ["com.example.Tool/x", "com.gone.Editor/x", "Mystery/x", "Google/Chrome/Default/x", "JetBrains/x", "com.apple.Safari/x", "com.example.Tool.ShipIt/x", "deno/x", "Yarn/x"] {
+            try fx.file("Library/Caches/\(rel)", bytes: 2000)
+        }
+        let findings = try await AppCachesRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["Tool cache", "com.gone.Editor", "Mystery"])
+        #expect(findings.first { $0.name == "Tool cache" }.map { $0.selectedByDefault && $0.risk == .safe } == true)
+        #expect(findings.first { $0.name == "Mystery" }.map { !$0.selectedByDefault && $0.risk == .review } == true)
+    }
+
+    @Test func iosBackupsAreNamedByDeviceAndNeverPreselected() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let plist = try PropertyListSerialization.data(fromPropertyList: ["Device Name": "Test iPhone"], format: .xml, options: 0)
+        try fx.file("Library/Application Support/MobileSync/Backup/00008110-ABC/Info.plist", content: String(decoding: plist, as: UTF8.self))
+        try fx.file("Library/Application Support/MobileSync/Backup/00008110-ABC/Manifest.db", bytes: 9000)
+        let findings = try await IOSBackupsRule().scan(fx.context)
+        #expect(findings.map(\.name) == ["Test iPhone backup"])
+        #expect(findings.first.map { !$0.selectedByDefault && $0.risk == .destructive } == true)
+    }
+
+    @Test func mailDownloadsArePreselected() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Containers/com.apple.mail/Data/Library/Mail Downloads/ABC/invoice.pdf", bytes: 3000)
+        let findings = try await MailDownloadsRule().scan(fx.context)
+        #expect(findings.count == 1 && findings[0].selectedByDefault)
+    }
+
     @Test func packageCachesIncludeNewTools() async throws {
         let fx = try Fixture(); defer { fx.remove() }
         for rel in [".bun/install/cache/x", "Library/Caches/deno/x", "Library/Caches/org.carthage.CarthageKit/x", ".terraform.d/plugin-cache/x"] {
