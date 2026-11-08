@@ -11,17 +11,18 @@ struct ChooseView: View {
     }
 
     private var rows: [Finding] { model.visibleFindings(in: category).sorted { $0.bytes > $1.bytes } }
-    private var index: String { String(format: "%02d", (JunkCategory.allCases.firstIndex(of: category) ?? 0) + 1) }
 
     private var detail: some View {
         @Bindable var model = model
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Eyebrow(text: "\(index) · \(category.title)")
-                    Text(category.title)
-                        .font(.system(size: 28, weight: .medium)).tracking(-0.8)
-                        .foregroundStyle(Ink.text)
+                    HStack(spacing: 12) {
+                        CategoryIcon(category: category, size: 34)
+                        Text(category.title)
+                            .font(.system(size: 28, weight: .bold, design: .rounded))
+                            .foregroundStyle(Ink.text)
+                    }
                     Text(category.summary + " Ticked items are part of the cleanup.")
                         .font(.system(size: 14)).lineSpacing(4)
                         .foregroundStyle(Ink.muted)

@@ -10,7 +10,7 @@ struct OverviewView: View {
             summary.frame(width: 372)
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .firstTextBaseline) {
-                    Eyebrow(text: "Six panes · sized by what they hold")
+                    Eyebrow(text: "Where the space is")
                     Spacer()
                     Text(model.hasScanned ? "Click a pane to open it" : "Panes fill in as the scan runs")
                         .font(.system(size: 12)).foregroundStyle(Ink.faint)

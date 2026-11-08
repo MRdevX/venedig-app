@@ -113,8 +113,16 @@ private struct Sidebar: View {
 
     var body: some View {
         List(selection: selection) {
-            Label("Overview", systemImage: "square.grid.2x2")
-                .tag(SidebarItem.overview)
+            Label {
+                Text("Overview")
+            } icon: {
+                Image(systemName: "square.grid.2x2.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 20, height: 20)
+                    .background(Ink.mint.gradient, in: RoundedRectangle(cornerRadius: 5.2, style: .continuous))
+            }
+            .tag(SidebarItem.overview)
             Section("Panes") {
                 ForEach(JunkCategory.allCases) { category in
                     row(category).tag(SidebarItem.pane(category))
@@ -143,7 +151,11 @@ private struct Sidebar: View {
         let safe = model.safeBytes(in: category)
         return VStack(alignment: .leading, spacing: 5) {
             HStack {
-                Label(category.title, systemImage: category.symbol)
+                Label {
+                    Text(category.title)
+                } icon: {
+                    CategoryIcon(category: category)
+                }
                 Spacer(minLength: 6)
                 if model.isCategoryScanning(category), model.phase == .scanning {
                     ProgressView().controlSize(.mini)
@@ -156,7 +168,7 @@ private struct Sidebar: View {
                     .init(fraction: Double(safe) / Double(bytes), color: Ink.mint),
                     .init(fraction: Double(bytes - safe) / Double(bytes), color: Ink.gold),
                 ], height: 3)
-                .padding(.leading, 26)
+                .padding(.leading, 28)
             }
         }
         .padding(.vertical, 2)
@@ -179,18 +191,6 @@ private struct NoticeCapsule: View {
     }
 }
 
-extension JunkCategory {
-    var symbol: String {
-        switch self {
-        case .developer: "hammer"
-        case .caches: "archivebox"
-        case .unusedApps: "app.dashed"
-        case .downloads: "arrow.down.circle"
-        case .appLeftovers: "shippingbox"
-        case .logsAndTemp: "doc.text"
-        }
-    }
-}
 
 private struct BehindWindowBlur: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {

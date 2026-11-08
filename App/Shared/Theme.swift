@@ -24,7 +24,7 @@ extension Font {
         .system(size: size, weight: weight, design: .monospaced)
     }
     static func display(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .medium)
+        .system(size: size, weight: .semibold, design: .rounded)
     }
 }
 
@@ -42,8 +42,8 @@ struct Eyebrow: View {
     var color: Color = Ink.muted
     var body: some View {
         Text(text)
-            .font(.mono(11))
-            .tracking(1.5)
+            .font(.system(size: 11, weight: .semibold))
+            .tracking(0.6)
             .textCase(.uppercase)
             .foregroundStyle(color)
             .lineLimit(1)
@@ -61,8 +61,9 @@ struct Amount: View {
         HStack(alignment: .firstTextBaseline, spacing: size * 0.09) {
             Text(parts.number)
                 .font(.display(size))
-                .tracking(-size * 0.05)
+                .tracking(-size * 0.03)
                 .foregroundStyle(color)
+                .contentTransition(.numericText())
             Text(parts.unit)
                 .font(.system(size: max(12, size * 0.3), weight: .regular))
                 .foregroundStyle(unitColor)
@@ -70,6 +71,7 @@ struct Amount: View {
         .monospacedDigit()
         .lineLimit(1)
         .minimumScaleFactor(0.4)
+        .animation(.snappy, value: bytes)
     }
 }
 
@@ -129,13 +131,14 @@ struct SplitBar: View {
             HStack(spacing: 2) {
                 ForEach(segments) { s in
                     if s.fraction > 0 {
-                        Rectangle().fill(s.color).frame(width: max(2, geo.size.width * s.fraction))
+                        Rectangle().fill(s.color.gradient).frame(width: max(2, geo.size.width * s.fraction))
                     }
                 }
                 Rectangle().fill(Ink.track)
             }
         }
         .frame(height: height)
+        .clipShape(Capsule())
     }
 }
 
@@ -213,6 +216,45 @@ struct DarkCheckboxStyle: ToggleStyle {
         }
         .buttonStyle(.plain)
         .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
+    }
+}
+
+extension JunkCategory {
+    var symbol: String {
+        switch self {
+        case .developer: "hammer.fill"
+        case .caches: "archivebox.fill"
+        case .unusedApps: "app.dashed"
+        case .downloads: "arrow.down.circle.fill"
+        case .appLeftovers: "shippingbox.fill"
+        case .logsAndTemp: "doc.text.fill"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .developer: .indigo
+        case .caches: .teal
+        case .unusedApps: .purple
+        case .downloads: .blue
+        case .appLeftovers: .orange
+        case .logsAndTemp: .gray
+        }
+    }
+}
+
+struct CategoryIcon: View {
+    let category: JunkCategory
+    var size: CGFloat = 20
+
+    var body: some View {
+        Image(systemName: category.symbol)
+            .font(.system(size: size * 0.55, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(category.tint.gradient, in: RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
+            .shadow(color: .black.opacity(0.18), radius: 1, y: 0.5)
+            .accessibilityHidden(true)
     }
 }
 

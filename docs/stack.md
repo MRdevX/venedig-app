@@ -49,5 +49,10 @@
 - The app is not sandboxed (DR-0001). Signing uses the Apple Development identity of team
   `BV2N3GMKLP`, set in `App/project.yml`, so Full Disk Access survives rebuilds.
 - The Xcode project is generated; edit `App/project.yml`, never the `.xcodeproj`.
+- The Mac app icon is drawn in code, since SF Symbols may not be used in app icons: run
+  `swift scripts/render-app-icon.swift icon.png`, then `sips -z` it into the sizes listed in
+  `App/Venedig/Assets.xcassets/AppIcon.appiconset/Contents.json`.
+- Each pane has an SF Symbol and a system colour (`JunkCategory.symbol`, `.tint` in
+  `App/Shared/Theme.swift`), drawn as a System Settings-style squircle by `CategoryIcon`.
 - Liquid Glass only on the navigation and control layer (toolbar, sidebar, buttons, bars,
   sheets); content such as the six panes uses semantic fills, never glass on glass (DR-0006).
