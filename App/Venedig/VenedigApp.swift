@@ -44,9 +44,12 @@ struct VenedigApp: App {
                     .keyboardShortcut(".", modifiers: .command)
                     .disabled(model.phase != .scanning)
                 Divider()
-                Button("Select All Safe Items") { model.selectAllSafe(in: model.selectedCategory) }
+                Button("Tick All") { model.apply(.all, in: model.selectedCategory) }
                     .keyboardShortcut("a", modifiers: [.command, .shift])
-                Button("Deselect All") { model.deselectAll(in: model.selectedCategory) }
+                Button("Tick Recommended Only") { model.apply(.recommended, in: model.selectedCategory) }
+                Button("Invert Ticks") { model.apply(.invert, in: model.selectedCategory) }
+                    .keyboardShortcut("i", modifiers: [.command, .shift])
+                Button("Untick All") { model.apply(.none, in: model.selectedCategory) }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
             }
             CommandMenu("Clean") {
