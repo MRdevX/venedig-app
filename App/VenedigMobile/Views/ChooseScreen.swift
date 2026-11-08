@@ -5,8 +5,9 @@ struct ChooseScreen: View {
     @Environment(RemoteModel.self) private var model
     let category: JunkCategory
     @State private var confirming = false
+    @State private var order = FindingOrder.largestFirst
 
-    private var rows: [Finding] { model.visibleFindings(in: category) }
+    private var rows: [Finding] { model.visibleFindings(in: category).sorted(using: order) }
     private var index: String { String(format: "%02d", (JunkCategory.allCases.firstIndex(of: category) ?? 0) + 1) }
 
     var body: some View {
@@ -28,9 +29,11 @@ struct ChooseScreen: View {
                         .padding(.top, 8)
 
                     HStack(spacing: 18) {
-                        Button("Tick all safe") { model.selectAllSafe(in: category) }
-                        Button("Untick all") { model.deselectAll(in: category) }
+                        Button("Tick all") { model.apply(.all, in: category) }
+                        Button("Invert") { model.apply(.invert, in: category) }
+                        Button("Untick all") { model.apply(.none, in: category) }
                         Spacer()
+                        sortMenu
                     }
                     .buttonStyle(TextLinkButtonStyle())
                     .padding(.top, 18)
@@ -65,6 +68,21 @@ struct ChooseScreen: View {
             footer
         }
         .sheet(isPresented: $confirming) { CleanConfirmSheet() }
+    }
+
+    private var sortMenu: some View {
+        Menu {
+            Picker("Sort by", selection: Binding(get: { order.key }, set: { order = FindingOrder($0) })) {
+                ForEach(FindingOrder.Key.allCases) { key in
+                    Text(key.title).tag(key)
+                }
+            }
+            Button(order.order == .forward ? "Reverse order" : "Default order") {
+                order.order = order.order == .forward ? .reverse : .forward
+            }
+        } label: {
+            Label(order.key.title, systemImage: "arrow.up.arrow.down")
+        }
     }
 
     private var footer: some View {

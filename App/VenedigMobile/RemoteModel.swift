@@ -168,12 +168,10 @@ final class RemoteModel {
         send(.setSelected(ids: [id], on: on))
     }
 
-    func selectAllSafe(in category: JunkCategory) {
-        send(.setSelected(ids: visibleFindings(in: category).filter { $0.risk != .destructive }.map(\.id), on: true))
-    }
-
-    func deselectAll(in category: JunkCategory) {
-        send(.setSelected(ids: visibleFindings(in: category).map(\.id), on: false))
+    func apply(_ bulk: BulkSelection, in category: JunkCategory) {
+        let change = bulk.change(over: visibleFindings(in: category), selected: selection)
+        if !change.tick.isEmpty { send(.setSelected(ids: change.tick, on: true)) }
+        if !change.untick.isEmpty { send(.setSelected(ids: change.untick, on: false)) }
     }
 
     func openPane(_ category: JunkCategory) {

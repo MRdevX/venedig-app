@@ -45,9 +45,19 @@ final class AppModel {
     var freedSinceScan: Int64 = 0
 
     var selectedCategory: JunkCategory? {
-        didSet { searchText = "" }
+        didSet { searchText = ""; riskFilter = nil }
     }
     var searchText = ""
+    var riskFilter: Risk?
+    var order: FindingOrder {
+        didSet {
+            UserDefaults.standard.set(order.key.rawValue, forKey: "sortKey")
+            UserDefaults.standard.set(order.order == .forward, forKey: "sortForward")
+        }
+    }
+    var groupByRule: Bool {
+        didSet { UserDefaults.standard.set(groupByRule, forKey: "groupByRule") }
+    }
     var cleanMode: CleanMode {
         didSet { UserDefaults.standard.set(cleanMode.rawValue, forKey: "cleanMode") }
     }
@@ -101,6 +111,10 @@ final class AppModel {
 
     init() {
         let defaults = UserDefaults.standard
+        let sortKey = defaults.string(forKey: "sortKey").flatMap(FindingOrder.Key.init(rawValue:)) ?? .size
+        let sortForward = defaults.object(forKey: "sortForward") as? Bool
+        order = FindingOrder(sortKey, order: sortForward.map { $0 ? .forward : .reverse })
+        groupByRule = defaults.bool(forKey: "groupByRule")
         cleanMode = defaults.string(forKey: "cleanMode").flatMap(CleanMode.init(rawValue:)) ?? .trash
         scanAtLaunch = defaults.object(forKey: "scanAtLaunch") as? Bool ?? true
         disabledRules = Set((defaults.stringArray(forKey: "disabledRules") ?? []).map(RuleID.init(rawValue:)))
@@ -218,7 +232,9 @@ final class AppModel {
     }
 
     func visibleFindings(in category: JunkCategory?) -> [Finding] {
-        findings(in: category).filter { $0.matches(searchText) }
+        findings(in: category)
+            .filter { $0.matches(searchText) && (riskFilter == nil || $0.risk == riskFilter) }
+            .sorted(using: order)
     }
 
     func bytes(in category: JunkCategory?) -> Int64 {
@@ -289,22 +305,29 @@ final class AppModel {
         if on { selected.insert(id) } else { selected.remove(id) }
     }
 
-    func selectAllSafe(in category: JunkCategory?) {
-        for f in visibleFindings(in: category) where f.risk != .destructive { selected.insert(f.id) }
+    func setSelected(_ ids: some Sequence<Finding.ID>, _ on: Bool) {
+        if on { selected.formUnion(ids) } else { selected.subtract(ids) }
     }
 
-    func deselectAll(in category: JunkCategory?) {
-        for f in visibleFindings(in: category) { selected.remove(f.id) }
+    func apply(_ bulk: BulkSelection, in category: JunkCategory?) {
+        let change = bulk.change(over: visibleFindings(in: category), selected: selected)
+        selected.formUnion(change.tick)
+        selected.subtract(change.untick)
     }
 
-    func exclude(_ f: Finding) {
-        excludedPaths.insert(f.url.path)
-        findings.removeAll { $0.id == f.id }
-        selected.remove(f.id)
+    func selectedCount(in category: JunkCategory) -> Int {
+        findings(in: category).count { selected.contains($0.id) }
     }
 
-    func reveal(_ f: Finding) {
-        NSWorkspace.shared.activateFileViewerSelecting([f.url])
+    func exclude(_ excluded: [Finding]) {
+        let ids = Set(excluded.map(\.id))
+        excludedPaths.formUnion(excluded.map(\.url.path))
+        findings.removeAll { ids.contains($0.id) }
+        selected.subtract(ids)
+    }
+
+    func reveal(_ revealed: [Finding]) {
+        NSWorkspace.shared.activateFileViewerSelecting(revealed.map(\.url))
     }
 
     var canClean: Bool { !selectedFindings.isEmpty && phase == .idle }
