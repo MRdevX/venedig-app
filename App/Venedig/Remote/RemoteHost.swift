@@ -307,7 +307,7 @@ final class RemoteHost {
             return RemoteCleanSummary.Problem(name: item.finding.name, bytes: item.finding.bytes, reason: reason)
         }
         return RemoteCleanSummary(
-            itemCount: report.items.count,
+            itemCount: report.attempted.count,
             freedBytes: report.freedBytes,
             trashedBytes: report.trashedBytes,
             freeBefore: report.freeBefore,

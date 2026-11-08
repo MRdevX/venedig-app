@@ -96,6 +96,7 @@ struct Clean: AsyncParsableCommand {
                 case .commandRan: verb = "removed via command"
                 case .skipped(let why): verb = "SKIPPED (\(why))"
                 case .failed(let why): verb = "FAILED (\(why))"
+                case .notStarted: verb = "not started"
                 }
                 print("  \(verb.padding(toLength: 22, withPad: " ", startingAt: 0)) \(ByteFormat.string(r.finding.bytes).padding(toLength: 10, withPad: " ", startingAt: 0)) \(r.finding.name)")
             }
@@ -108,6 +109,7 @@ struct Clean: AsyncParsableCommand {
             print("Dry run: \(ByteFormat.string(targets.reduce(0) { $0 + $1.bytes })) across \(targets.count) items. Re-run with --yes to remove.")
         }
         if !result.skipped.isEmpty { print("\(result.skipped.count) skipped.") }
+        if result.wasStopped { print("Stopped before \(result.notStarted.count) items.") }
         if !result.failed.isEmpty { print("\(result.failed.count) failed."); throw ExitCode(1) }
     }
 }
