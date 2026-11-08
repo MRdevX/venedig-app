@@ -63,7 +63,9 @@ struct OverviewView: View {
         switch model.phase {
         case .scanning: "Scanning · \(model.rulesDone) of \(model.ruleTotal) checks"
         default:
-            if let last = model.lastScan {
+            if model.scanWasStopped {
+                "\(model.volumeName) · stopped after \(model.rulesDone) of \(model.ruleTotal) checks"
+            } else if let last = model.lastScan {
                 "\(model.volumeName) · scanned \(last.formatted(.relative(presentation: .named)))"
             } else {
                 "\(model.volumeName) · not scanned yet"
@@ -74,6 +76,7 @@ struct OverviewView: View {
     private var sentence: String {
         if model.phase == .scanning { return "found so far. Each pane fills in as its checks finish." }
         if !model.hasScanned { return "Venedig looks where junk collects on a Mac and sorts what it finds into six panes." }
+        if model.scanWasStopped { return "found before the scan was stopped. Scan again to check the rest." }
         if model.totalBytes == 0 { return "Nothing to clean. This Mac is tidy." }
         if model.safeBytes(in: nil) >= model.reviewBytes(in: nil) {
             return "of junk is sitting on this Mac. Most of it is copies your apps can fetch again."
@@ -90,7 +93,7 @@ struct OverviewView: View {
             if !model.hasScanned {
                 Button("Scan this Mac") { model.scan() }.buttonStyle(PrimaryButtonStyle())
             } else {
-                Button("Clean \(ByteFormat.string(model.selectedBytes)) safely") { model.cleanNow() }
+                Button(model.selectionIsAllSafe ? "Clean \(ByteFormat.string(model.selectedBytes)) safely" : "Clean \(ByteFormat.string(model.selectedBytes))") { model.cleanNow() }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(!model.canClean)
                     .opacity(model.canClean ? 1 : 0.4)

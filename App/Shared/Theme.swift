@@ -208,6 +208,10 @@ struct DarkCheckboxStyle: ToggleStyle {
     }
 }
 
+func counted(_ count: Int, _ noun: String) -> String {
+    String(AttributedString(localized: "^[\(count) \(noun)](inflect: true)").characters)
+}
+
 extension ByteFormat {
     static func parts(_ bytes: Int64) -> (number: String, unit: String) {
         let s = string(bytes)

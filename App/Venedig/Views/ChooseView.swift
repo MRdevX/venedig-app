@@ -144,6 +144,7 @@ private struct FindingRow: View {
         }
         .padding(.vertical, 13)
         .padding(.horizontal, 2)
+        .opacity(model.isEnabled(finding.ruleID) ? 1 : 0.45)
         .contentShape(Rectangle())
         .help(finding.url.path)
         .contextMenu {

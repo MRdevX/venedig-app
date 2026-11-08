@@ -9,6 +9,7 @@ public struct CleanItemResult: Sendable {
         case commandRan
         case skipped(reason: String)
         case failed(String)
+        case notStarted
         case dryRun
     }
     public let finding: Finding
@@ -30,6 +31,12 @@ public struct CleanReport: Sendable {
     public var trashedBytes: Int64 { items.filter { if case .trashed = $0.outcome { true } else { false } }.reduce(0) { $0 + $1.finding.bytes } }
     public var skipped: [CleanItemResult] { items.filter { if case .skipped = $0.outcome { true } else { false } } }
     public var failed: [CleanItemResult] { items.filter { if case .failed = $0.outcome { true } else { false } } }
+    public var notStarted: [CleanItemResult] { items.filter { $0.outcome == .notStarted } }
+    public var attempted: [CleanItemResult] { items.filter { $0.outcome != .notStarted } }
+    public var removed: [CleanItemResult] {
+        items.filter { switch $0.outcome { case .trashed, .deleted, .commandRan: true; default: false } }
+    }
+    public var wasStopped: Bool { !notStarted.isEmpty }
 }
 
 public enum CleanEvent: Sendable {
@@ -54,7 +61,7 @@ public actor Cleaner {
 
         for f in findings {
             if Task.isCancelled {
-                results.append(CleanItemResult(finding: f, outcome: .skipped(reason: "Cancelled")))
+                results.append(CleanItemResult(finding: f, outcome: .notStarted))
                 continue
             }
             await progress?(.starting(f))

@@ -102,7 +102,7 @@ extension CleanerTests {
     final class TaskBox: @unchecked Sendable { var task: Task<CleanReport, Never>? }
     actor EventLog { var events: [String] = []; func add(_ s: String) { events.append(s) } }
 
-    @Test func cancelledCleanSkipsRemainingItems() async throws {
+    @Test func stoppedCleanLeavesRemainingItemsNotStarted() async throws {
         let fx = try Fixture(); defer { fx.remove() }
         try fx.file("Library/Caches/com.a.ShipIt/a", bytes: 1000)
         try fx.file("Library/Caches/com.b.ShipIt/b", bytes: 1000)
@@ -118,8 +118,12 @@ extension CleanerTests {
         let report = await box.task!.value
         #expect(report.items.count == 3)
         #expect(report.items[0].outcome == .dryRun)
-        #expect(report.items[1].outcome == .skipped(reason: "Cancelled"))
-        #expect(report.items[2].outcome == .skipped(reason: "Cancelled"))
+        #expect(report.items[1].outcome == .notStarted)
+        #expect(report.items[2].outcome == .notStarted)
+        #expect(report.wasStopped)
+        #expect(report.skipped.isEmpty)
+        #expect(report.removed.isEmpty)
+        #expect(report.attempted.count == 1)
     }
 
     @Test func progressEventsArriveInOrder() async throws {

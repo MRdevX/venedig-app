@@ -12,7 +12,7 @@ struct FullDiskAccessSheet: View {
                 .font(.title2.weight(.semibold))
             Text("macOS hides parts of your Library (Mail, Messages, Safari, the Trash) from apps without Full Disk Access. Venedig can still find most junk without it, but a few locations will be skipped and sizes may be lower than reality.")
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Enable it in System Settings → Privacy & Security → Full Disk Access, then relaunch Venedig.")
+            Text("Turn it on in System Settings → Privacy & Security → Full Disk Access. Venedig notices the change when you come back.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
@@ -45,7 +45,7 @@ struct CleanSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             Text(model.cleanMode == .trash ? "Move \(ByteFormat.string(model.selectedBytes)) to the Trash?" : "Permanently delete \(ByteFormat.string(model.selectedBytes))?")
                 .font(.title2.weight(.semibold))
-            Text("\(items.count) items across \(model.selectedByRule.count) checks.")
+            Text("\(counted(items.count, "item")) across \(counted(model.selectedByRule.count, "check")).")
                 .foregroundStyle(.secondary)
             List(model.selectedByRule) { group in
                 Section {
@@ -67,15 +67,15 @@ struct CleanSheet: View {
             }
             .frame(height: 240)
             if !review.isEmpty {
-                Label("\(review.count) of these were not preselected. You chose them, so make sure you no longer need them.", systemImage: "hand.raised")
+                Label("You ticked \(counted(review.count, "item")) that Venedig did not preselect. Make sure you no longer need them.", systemImage: "hand.raised")
                     .font(.callout).foregroundStyle(.secondary)
             }
             if model.selectedCommandCount > 0 {
-                Label("\(model.selectedCommandCount) items are removed by their own tool (simctl, brew, docker) and cannot go to the Trash.", systemImage: "info.circle")
+                Label("Removed by their own tool (simctl, brew, docker), so they skip the Trash: \(counted(model.selectedCommandCount, "item")).", systemImage: "info.circle")
                     .font(.callout).foregroundStyle(.secondary)
             }
             if !destructive.isEmpty {
-                Label("\(destructive.count) selected items contain uncommitted work or are hard to recreate.", systemImage: "exclamationmark.triangle.fill")
+                Label("\(counted(destructive.count, "item")) you ticked may hold uncommitted work or be hard to recreate.", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
             }
             if model.cleanMode == .permanent {
