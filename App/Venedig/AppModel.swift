@@ -63,6 +63,8 @@ final class AppModel {
     var fdaDismissed = false
 
     var alert: AppAlert?
+    private(set) var notice: String?
+    private var noticeTask: Task<Void, Never>?
 
     var cleanTotal = 0
     var cleanDone = 0
@@ -388,8 +390,23 @@ final class AppModel {
 
     func dismissDone() { lastClean = nil }
 
-    @discardableResult
-    func restore(_ entries: [UndoEntry]) -> [UndoEntry] {
+    func show(notice text: String) {
+        noticeTask?.cancel()
+        notice = text
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            self?.notice = nil
+        }
+    }
+
+    func restoreFromHistory(_ entries: [UndoEntry]) {
+        let restored = restore(entries)
+        guard !restored.isEmpty else { return }
+        show(notice: "Put back \(counted(restored.count, "item")) · \(ByteFormat.string(restored.reduce(0) { $0 + $1.bytes })). Scan again to see them in the panes.")
+    }
+
+    private func restore(_ entries: [UndoEntry]) -> [UndoEntry] {
         var restored: [UndoEntry] = []
         var failures: [String] = []
         for e in entries where e.canRestore {
@@ -413,6 +430,9 @@ final class AppModel {
         }
         findings.sort { $0.bytes > $1.bytes }
         lastClean = nil
+        if !restoredPaths.isEmpty {
+            show(notice: "Put back \(counted(restoredPaths.count, "item")) from the Trash.")
+        }
     }
 
     func showTrash() {

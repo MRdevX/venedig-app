@@ -42,7 +42,7 @@ struct PairingView: View {
                     .focused($focused)
                     .padding(.vertical, 14)
                     .padding(.horizontal, 18)
-                    .background(RoundedRectangle(cornerRadius: 8).stroke(Ink.muntin, lineWidth: 1))
+                    .background(RoundedRectangle(cornerRadius: 8).stroke(Ink.line, lineWidth: 1))
                     .padding(.top, 32)
                     .onChange(of: code) { _, new in code = String(new.filter(\.isNumber).prefix(Self.codeLength)) }
 

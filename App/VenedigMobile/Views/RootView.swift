@@ -18,7 +18,7 @@ struct RootView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Ink.ground)
+        .background(.background)
         .foregroundStyle(Ink.text)
         .tint(Ink.mint)
         .alert("The Mac said no", isPresented: Binding(get: { model.refusal != nil }, set: { if !$0 { model.refusal = nil } })) {

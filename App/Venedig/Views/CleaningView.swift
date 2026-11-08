@@ -37,7 +37,8 @@ struct CleaningView: View {
                 .frame(maxWidth: 330, alignment: .leading)
                 .padding(.top, 20)
 
-            SplitBar(segments: [.init(fraction: model.cleanTargetBytes > 0 ? Double(model.cleanFreedBytes) / Double(model.cleanTargetBytes) : 0, color: Ink.mint)])
+            ProgressView(value: model.cleanTargetBytes > 0 ? Double(model.cleanFreedBytes) / Double(model.cleanTargetBytes) : 0)
+                .tint(Ink.mint)
                 .padding(.top, 30)
             HStack {
                 Text(model.cleanCurrent.map { "Now: \($0.name)" } ?? "Starting")

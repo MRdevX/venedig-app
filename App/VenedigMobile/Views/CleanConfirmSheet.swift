@@ -40,9 +40,8 @@ struct CleanConfirmSheet: View {
             }
             .padding(24)
         }
-        .background(Ink.ground)
+        .background(.background)
         .foregroundStyle(Ink.text)
         .presentationDetents([.medium, .large])
-        .presentationBackground(Ink.ground)
     }
 }

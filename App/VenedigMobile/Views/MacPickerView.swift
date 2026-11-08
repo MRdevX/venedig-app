@@ -24,9 +24,9 @@ struct MacPickerView: View {
                         ForEach(model.macs) { mac in row(mac) }
                     }
                 }
-                .background(Ink.muntin)
+                .background(Ink.line)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Ink.muntin, lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Ink.line, lineWidth: 1))
                 .padding(.top, 32)
             }
             .frame(maxWidth: 560, alignment: .leading)

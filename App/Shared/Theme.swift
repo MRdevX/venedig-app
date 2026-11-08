@@ -2,24 +2,21 @@ import SwiftUI
 import VenedigModel
 
 enum Ink {
-    static let ground = Color(red: 0.039, green: 0.051, blue: 0.078)
-    static let pane = Color(red: 0.063, green: 0.078, blue: 0.118)
-    static let paneDim = Color(red: 0.047, green: 0.059, blue: 0.090)
-    static let paneRaised = Color(red: 0.090, green: 0.114, blue: 0.169)
-    static let muntin = Color(red: 0.149, green: 0.180, blue: 0.251)
-    static let line = Color(red: 0.110, green: 0.133, blue: 0.192)
-    static let track = Color(red: 0.090, green: 0.110, blue: 0.157)
-    static let used = Color(red: 0.227, green: 0.263, blue: 0.345)
-    static let text = Color(red: 0.925, green: 0.937, blue: 0.957)
-    static let textSoft = Color(red: 0.765, green: 0.788, blue: 0.839)
-    static let muted = Color(red: 0.549, green: 0.580, blue: 0.651)
-    static let faint = Color(red: 0.353, green: 0.384, blue: 0.459)
-    static let faintest = Color(red: 0.227, green: 0.263, blue: 0.345)
-    static let mint = Color(red: 0.490, green: 0.859, blue: 0.706)
-    static let mintButton = Color(red: 0.561, green: 0.910, blue: 0.773)
-    static let mintInk = Color(red: 0.024, green: 0.137, blue: 0.102)
-    static let mintFill = Color(red: 0.067, green: 0.165, blue: 0.137)
-    static let gold = Color(red: 0.851, green: 0.698, blue: 0.298)
+    static let text = Color.primary
+    static let textSoft = Color.primary.opacity(0.8)
+    static let muted = Color.secondary
+    static let faint = Color("Faint")
+    static let faintest = Color("Faintest")
+    static let pane = Color("Pane")
+    static let paneDim = Color("PaneDim")
+    static let paneRaised = Color("PaneRaised")
+    static let line = Color("Line")
+    static let track = Color("Track")
+    static let used = Color("Used")
+    static let mint = Color("Mint")
+    static let mintInk = Color("MintInk")
+    static let mintFill = Color("MintFill")
+    static let gold = Color("Gold")
 }
 
 extension Font {
@@ -27,7 +24,7 @@ extension Font {
         .system(size: size, weight: weight, design: .monospaced)
     }
     static func display(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .medium)
+        .system(size: size, weight: .semibold, design: .rounded)
     }
 }
 
@@ -45,8 +42,8 @@ struct Eyebrow: View {
     var color: Color = Ink.muted
     var body: some View {
         Text(text)
-            .font(.mono(11))
-            .tracking(1.5)
+            .font(.system(size: 11, weight: .semibold))
+            .tracking(0.6)
             .textCase(.uppercase)
             .foregroundStyle(color)
             .lineLimit(1)
@@ -64,15 +61,17 @@ struct Amount: View {
         HStack(alignment: .firstTextBaseline, spacing: size * 0.09) {
             Text(parts.number)
                 .font(.display(size))
-                .tracking(-size * 0.05)
+                .tracking(-size * 0.03)
                 .foregroundStyle(color)
+                .contentTransition(.numericText())
             Text(parts.unit)
                 .font(.system(size: max(12, size * 0.3), weight: .regular))
                 .foregroundStyle(unitColor)
         }
         .monospacedDigit()
         .lineLimit(1)
-        .fixedSize()
+        .minimumScaleFactor(0.4)
+        .animation(.snappy, value: bytes)
     }
 }
 
@@ -132,13 +131,14 @@ struct SplitBar: View {
             HStack(spacing: 2) {
                 ForEach(segments) { s in
                     if s.fraction > 0 {
-                        Rectangle().fill(s.color).frame(width: max(2, geo.size.width * s.fraction))
+                        Rectangle().fill(s.color.gradient).frame(width: max(2, geo.size.width * s.fraction))
                     }
                 }
                 Rectangle().fill(Ink.track)
             }
         }
         .frame(height: height)
+        .clipShape(Capsule())
     }
 }
 
@@ -147,9 +147,10 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.system(size: 16, weight: .semibold))
             .foregroundStyle(Ink.mintInk)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(Ink.mintButton.opacity(configuration.isPressed ? 0.85 : 1), in: RoundedRectangle(cornerRadius: 8))
-            .contentShape(RoundedRectangle(cornerRadius: 8))
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .contentShape(Capsule())
+            .glassEffect(.regular.tint(Ink.mint).interactive(), in: Capsule())
+            .opacity(configuration.isPressed ? 0.85 : 1)
     }
 }
 
@@ -158,20 +159,30 @@ struct GhostButtonStyle: ButtonStyle {
         configuration.label
             .font(.system(size: 15, weight: .medium))
             .foregroundStyle(Ink.text)
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .background(RoundedRectangle(cornerRadius: 8).stroke(Ink.muntin, lineWidth: 1))
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .contentShape(RoundedRectangle(cornerRadius: 8))
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Capsule())
+            .glassEffect(.regular.interactive(), in: Capsule())
+            .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
 
 struct TextLinkButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 14))
-            .foregroundStyle(configuration.isPressed ? Ink.text : Ink.muted)
-            .underline(true, color: Ink.faintest)
-            .contentShape(Rectangle())
+        TextLink(configuration: configuration)
+    }
+
+    private struct TextLink: View {
+        let configuration: Configuration
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: 14))
+                .foregroundStyle(configuration.isPressed || hovering ? Ink.text : Ink.muted)
+                .underline(true, color: hovering ? Ink.muted : Ink.faintest)
+                .contentShape(Rectangle())
+                .onHover { hovering = $0 }
+        }
     }
 }
 
@@ -205,6 +216,45 @@ struct DarkCheckboxStyle: ToggleStyle {
         }
         .buttonStyle(.plain)
         .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
+    }
+}
+
+extension JunkCategory {
+    var symbol: String {
+        switch self {
+        case .developer: "hammer.fill"
+        case .caches: "archivebox.fill"
+        case .unusedApps: "app.dashed"
+        case .downloads: "arrow.down.circle.fill"
+        case .appLeftovers: "shippingbox.fill"
+        case .logsAndTemp: "doc.text.fill"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .developer: .indigo
+        case .caches: .teal
+        case .unusedApps: .purple
+        case .downloads: .blue
+        case .appLeftovers: .orange
+        case .logsAndTemp: .gray
+        }
+    }
+}
+
+struct CategoryIcon: View {
+    let category: JunkCategory
+    var size: CGFloat = 20
+
+    var body: some View {
+        Image(systemName: category.symbol)
+            .font(.system(size: size * 0.55, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(category.tint.gradient, in: RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
+            .shadow(color: .black.opacity(0.18), radius: 1, y: 0.5)
+            .accessibilityHidden(true)
     }
 }
 

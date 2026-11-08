@@ -10,7 +10,7 @@ struct OverviewView: View {
             summary.frame(width: 372)
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .firstTextBaseline) {
-                    Eyebrow(text: "Six panes · sized by what they hold")
+                    Eyebrow(text: "Where the space is")
                     Spacer()
                     Text(model.hasScanned ? "Click a pane to open it" : "Panes fill in as the scan runs")
                         .font(.system(size: 12)).foregroundStyle(Ink.faint)
@@ -53,7 +53,7 @@ struct OverviewView: View {
                 .padding(.top, 30)
             }
 
-            actions.padding(.top, 34)
+            GlassEffectContainer(spacing: 10) { VStack(spacing: 0) { actions } }.padding(.top, 34)
             Spacer(minLength: 20)
             DiskFooter()
         }

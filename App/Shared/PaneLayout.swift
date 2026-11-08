@@ -16,7 +16,7 @@ struct PaneLayout: View {
     let lastCleanKeptItems: Bool
     let open: (JunkCategory) -> Void
 
-    private static let spacing: CGFloat = 1
+    private static let spacing: CGFloat = 8
     private static let heroAboveHeight: CGFloat = 230
 
     private func pane(_ category: JunkCategory) -> PaneSummary { panes[category] ?? PaneSummary() }
@@ -43,9 +43,6 @@ struct PaneLayout: View {
                 }
             }
         }
-        .background(Ink.muntin)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Ink.muntin, lineWidth: 1))
     }
 
     private func cell(_ category: JunkCategory, size: PaneSize) -> PaneCell {
@@ -100,6 +97,9 @@ struct PaneCell: View {
     let hasScanned: Bool
     let lastCleanKeptItems: Bool
     let open: () -> Void
+    @State private var hovering = false
+
+    private static let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
 
     var body: some View {
         Button { open() } label: {
@@ -107,19 +107,74 @@ struct PaneCell: View {
                 .padding(.horizontal, size == .hero ? 22 : 20)
                 .padding(.vertical, verticalPadding)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(background)
+                .background { fill }
                 .overlay(alignment: .bottom) { sill }
-                .contentShape(Rectangle())
+                .clipShape(Self.shape)
+                .overlay { edge }
+                .contentShape(Self.shape)
         }
         .buttonStyle(.plain)
         .disabled(!canOpen)
-        .accessibilityLabel("\(category.title), \(ByteFormat.string(bytes))")
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
+        .accessibilityLabel(category.title)
+        .accessibilityValue(accessibilityValue)
+    }
+
+    private var accessibilityValue: String {
+        switch state {
+        case .idle:
+            if pane.scanning { return "scanning" }
+            if bytes == 0 { return hasScanned ? "nothing found" : "not scanned yet" }
+            return "\(ByteFormat.string(bytes)), \(ByteFormat.string(safe)) safe, \(ByteFormat.string(review)) to look at"
+        case .cleaning(let freed, let target): return "cleaning, \(ByteFormat.string(freed)) of \(ByteFormat.string(target))"
+        case .waiting(let target): return "waiting to clean \(ByteFormat.string(target))"
+        case .cleared(let freed): return "cleared \(ByteFormat.string(freed))"
+        case .skipped: return "\(ByteFormat.string(bytes)), not included"
+        case .remaining(let left, let was): return "\(ByteFormat.string(left)) left of \(ByteFormat.string(was))"
+        }
+    }
+
+    private var isLively: Bool {
+        switch state {
+        case .idle: bytes > 0
+        case .cleaning, .waiting, .cleared: mode != .done
+        case .skipped, .remaining: false
+        }
+    }
+
+    private var fill: some View {
+        ZStack(alignment: .bottomTrailing) {
+            hovering && canOpen ? Ink.paneRaised : background
+            if isLively {
+                LinearGradient(
+                    colors: [category.tint.opacity(0.20), category.tint.opacity(0.04)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
+            if size == .hero || size == .tall {
+                Image(systemName: category.symbol)
+                    .font(.system(size: size == .hero ? 180 : 110, weight: .semibold))
+                    .foregroundStyle(category.tint.opacity(isLively ? 0.13 : 0.05))
+                    .offset(x: 28, y: 28)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private var edge: some View {
+        Self.shape.strokeBorder(
+            hovering && canOpen
+                ? AnyShapeStyle(category.tint.opacity(0.55))
+                : AnyShapeStyle(LinearGradient(colors: [.white.opacity(0.10), .white.opacity(0.02)], startPoint: .top, endPoint: .bottom)),
+            lineWidth: 1
+        )
     }
 
     private var bytes: Int64 { pane.bytes }
     private var safe: Int64 { pane.safeBytes }
     private var review: Int64 { pane.reviewBytes }
-    private var index: String { String(format: "%02d", (JunkCategory.allCases.firstIndex(of: category) ?? 0) + 1) }
     private var canOpen: Bool { mode != .cleaning && (bytes > 0 || hasScanned) }
 
     private var verticalPadding: CGFloat {
@@ -150,8 +205,8 @@ struct PaneCell: View {
 
     private var background: Color {
         switch state {
-        case .cleared: mode == .done ? Ink.ground : Ink.mintFill
-        case .remaining: Ink.ground
+        case .cleared: mode == .done ? Ink.paneDim : Ink.mintFill
+        case .remaining: Ink.paneDim
         case .skipped: Ink.paneDim
         case .idle: bytes == 0 && mode == .overview ? Ink.paneDim : (review > 0 && safe == 0 ? Ink.paneDim : Ink.pane)
         default: Ink.pane
@@ -180,27 +235,40 @@ struct PaneCell: View {
         }
     }
 
+    private var icon: some View {
+        CategoryIcon(category: category, size: size == .short ? 18 : 22)
+            .grayscale(isLively ? 0 : 1)
+            .opacity(isLively ? 1 : 0.55)
+    }
+
+    private var title: some View {
+        Text(labelText)
+            .font(.system(size: size == .short ? 13 : 14, weight: .semibold))
+            .foregroundStyle(labelColor)
+            .lineLimit(1)
+    }
+
     private var labelRow: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Eyebrow(text: labelText, color: labelColor)
+        HStack(spacing: 9) {
+            icon
+            title
             Spacer(minLength: 8)
-            Text(index).font(.mono(11, weight: .regular)).foregroundStyle(indexColor)
         }
     }
 
     private var tallStack: some View {
         VStack(alignment: .leading, spacing: 0) {
             labelRow
-            Spacer(minLength: 8)
             if size == .hero || bytes > 0 {
                 Text(descriptionText)
                     .font(.system(size: 13))
                     .lineSpacing(3)
                     .foregroundStyle(Ink.muted)
-                    .frame(maxWidth: 260, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, 10)
+                    .lineLimit(3)
+                    .frame(maxWidth: 280, alignment: .leading)
+                    .padding(.top, 10)
             }
+            Spacer(minLength: 8)
             amount(size == .hero ? 64 : 40)
             subline.padding(.top, 8)
         }
@@ -219,12 +287,12 @@ struct PaneCell: View {
     }
 
     private var shortRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 14) {
-            Eyebrow(text: labelText, color: labelColor)
+        HStack(spacing: 10) {
+            icon
+            title
             subline
             Spacer()
-            amount(22)
-            Text(index).font(.mono(11, weight: .regular)).foregroundStyle(indexColor)
+            amount(20)
         }
         .frame(maxHeight: .infinity)
     }
@@ -253,8 +321,8 @@ struct PaneCell: View {
             Amount(bytes: bytes, size: pt, color: Ink.faint, unitColor: Ink.faint)
         case .remaining(let left, _):
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Amount(bytes: left, size: pt, color: Ink.faintest, unitColor: Ink.faintest)
-                Text("left").font(.system(size: max(12, pt * 0.3))).foregroundStyle(Ink.faintest)
+                Amount(bytes: left, size: pt, color: Ink.faint, unitColor: Ink.faint)
+                Text("left").font(.system(size: max(12, pt * 0.3))).foregroundStyle(Ink.faint)
             }
         }
     }
@@ -273,9 +341,8 @@ struct PaneCell: View {
                 } else if safe == 0 {
                     Text(category == .unusedApps ? "always your call" : "all of it needs your look").foregroundStyle(Ink.gold)
                 } else {
-                    (Text("\(ByteFormat.string(safe)) safe").foregroundStyle(Ink.mint)
-                        + Text(" · ").foregroundStyle(Ink.muted)
-                        + Text("\(ByteFormat.string(review)) to look at").foregroundStyle(Ink.gold))
+                    Text("\(Text("\(ByteFormat.string(safe)) safe").foregroundStyle(Ink.mint)) · \(Text("\(ByteFormat.string(review)) to look at").foregroundStyle(Ink.gold))")
+                        .foregroundStyle(Ink.muted)
                 }
             case .cleaning:
                 Text(pane.cleaningItem.map { "Moving \($0)" } ?? "Starting").foregroundStyle(Ink.muted).lineLimit(1)
@@ -283,7 +350,7 @@ struct PaneCell: View {
                 Text("waiting").foregroundStyle(Ink.muted)
             case .cleared:
                 if mode == .done {
-                    Text("was \(ByteFormat.string(pane.freedInLastClean))").foregroundStyle(Ink.faintest)
+                    Text("was \(ByteFormat.string(pane.freedInLastClean))").foregroundStyle(Ink.faint)
                 } else if review > 0 {
                     Text("cleared · \(ByteFormat.string(review)) left for you").foregroundStyle(Ink.mint)
                 } else {
@@ -292,8 +359,8 @@ struct PaneCell: View {
             case .skipped:
                 Text("not included, still your call").foregroundStyle(Ink.muted)
             case .remaining(_, let was):
-                (Text("was \(ByteFormat.string(was)) · ").foregroundStyle(Ink.faintest)
-                    + Text("the rest is your call").foregroundStyle(Ink.gold))
+                Text("was \(ByteFormat.string(was)) · \(Text("the rest is your call").foregroundStyle(Ink.gold))")
+                    .foregroundStyle(Ink.faint)
             }
         }
         .font(.system(size: 12))
@@ -309,14 +376,9 @@ struct PaneCell: View {
         switch state {
         case .cleaning, .cleared: mode == .done ? Ink.faint : Ink.mint
         case .skipped, .remaining: Ink.faint
-        case .idle: bytes == 0 && hasScanned ? Ink.faint : Ink.muted
+        case .idle: bytes == 0 && hasScanned ? Ink.faint : Ink.text
         case .waiting: Ink.muted
         }
-    }
-
-    private var indexColor: Color {
-        if case .idle = state, bytes > 0 { return Ink.faint }
-        return mode == .done ? Ink.faintest : Ink.faint
     }
 
     private var descriptionText: String {
