@@ -55,6 +55,7 @@ swift build && swift test          # engine, CLI, tests
 swift run venedig scan --all       # read-only scan of this Mac
 swift run venedig clean            # dry run; --yes to move to Trash
 make app                           # xcodegen + xcodebuild of the Mac and iOS apps
+make install                       # Release build of the Mac app into /Applications, relaunched
 make gate                          # everything above plus the house-rules lock check
 ```
 
