@@ -10,3 +10,4 @@ Template: `_template.md`. Process: skill `house-decision`.
 | [DR-0003](0003-rule-toggles-live-in-app-settings.md) | Rule toggles live in app settings, not in the engine | accepted | 2026-10-30 |
 | [DR-0004](0004-six-plain-language-panes.md) | Group findings into six plain-language panes, not by tool | accepted | 2026-10-30 |
 | [DR-0005](0005-iphone-and-ipad-control-the-mac.md) | iPhone and iPad control the Mac over the local network | accepted | 2026-11-01 |
+| [DR-0006](0006-native-liquid-glass-shell.md) | Require macOS 26 and iOS 26 and build a native Liquid Glass shell | accepted | 2026-11-08 |
