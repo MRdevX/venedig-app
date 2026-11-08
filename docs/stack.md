@@ -3,13 +3,14 @@
 | Component | Version | Docs |
 | --------- | ------- | ---- |
 | Swift | 6.4 toolchain, language mode 6 (`Package.swift`) | https://docs.swift.org/swift-book/ |
-| macOS deployment target | 15.0 | https://developer.apple.com/documentation/macos-release-notes |
-| iOS / iPadOS deployment target | 18.0 (`Package.swift`, `App/project.yml`) | https://developer.apple.com/documentation/ios-ipados-release-notes |
-| SwiftUI | macOS 15 SDK | https://developer.apple.com/documentation/swiftui |
+| macOS deployment target | 26.0 (`Package.swift`, `App/project.yml`) | https://developer.apple.com/documentation/macos-release-notes |
+| iOS / iPadOS deployment target | 26.0 (`Package.swift`, `App/project.yml`) | https://developer.apple.com/documentation/ios-ipados-release-notes |
+| SwiftUI | macOS 27.2 and iOS 27.2 SDKs | https://developer.apple.com/documentation/swiftui |
+| Liquid Glass | macOS 26 / iOS 26 APIs (`glassEffect`, `GlassEffectContainer`, `.glass` button styles) | https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views, https://developer.apple.com/design/human-interface-guidelines/materials |
 | Swift Testing | bundled with Xcode 16+ | https://developer.apple.com/documentation/testing |
 | swift-argument-parser | 1.5+ (`Package.resolved`) | https://swiftpackageindex.com/apple/swift-argument-parser/documentation |
 | xcodegen | 2.x (Homebrew) | https://github.com/yonaskolb/XcodeGen/blob/master/Docs/ProjectSpec.md |
-| Xcode | 27.1 | https://developer.apple.com/documentation/xcode |
+| Xcode | 27.2 (27B52) | https://developer.apple.com/documentation/xcode |
 
 ## Platform APIs the engine depends on
 
@@ -48,3 +49,5 @@
 - The app is not sandboxed (DR-0001). Signing uses the Apple Development identity of team
   `BV2N3GMKLP`, set in `App/project.yml`, so Full Disk Access survives rebuilds.
 - The Xcode project is generated; edit `App/project.yml`, never the `.xcodeproj`.
+- Liquid Glass only on the navigation and control layer (toolbar, sidebar, buttons, bars,
+  sheets); content such as the six panes uses semantic fills, never glass on glass (DR-0006).
