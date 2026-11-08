@@ -42,7 +42,7 @@ struct OverviewScreen: View {
 
     private var sentence: String {
         if model.status.phase == .scanning { return "found so far. Each pane fills in as its checks finish." }
-        if !model.hasScanned { return "Venedig looks where junk collects on the Mac and sorts what it finds into six panes." }
+        if !model.hasScanned { return "Venedig looks where junk collects on the Mac and sorts what it finds into seven panes." }
         if model.totalBytes == 0 { return "Nothing to clean. This Mac is tidy." }
         if model.safeBytes >= model.reviewBytes { return "of junk is sitting on the Mac. Most of it is copies its apps can fetch again." }
         return "of junk is sitting on the Mac. Most of it needs a quick decision from you."

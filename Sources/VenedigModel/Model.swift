@@ -11,8 +11,9 @@ public struct RuleID: Hashable, Sendable, Codable, RawRepresentable, CustomStrin
 public enum JunkCategory: String, Sendable, Codable, CaseIterable, Identifiable {
     case developer
     case caches
-    case unusedApps
+    case applications
     case downloads
+    case largeFiles
     case appLeftovers
     case logsAndTemp
 
@@ -22,8 +23,9 @@ public enum JunkCategory: String, Sendable, Codable, CaseIterable, Identifiable 
         switch self {
         case .developer: "Developer"
         case .caches: "Caches"
-        case .unusedApps: "Unused apps"
+        case .applications: "Applications"
         case .downloads: "Downloads & installers"
+        case .largeFiles: "Large & old files"
         case .appLeftovers: "App leftovers"
         case .logsAndTemp: "Logs & temporary"
         }
@@ -33,8 +35,9 @@ public enum JunkCategory: String, Sendable, Codable, CaseIterable, Identifiable 
         switch self {
         case .developer: "Build output, simulators and SDKs. Rebuilt or downloaded again when a tool needs them."
         case .caches: "Copies of things your apps can fetch again."
-        case .unusedApps: "Apps not opened in months. Removing one takes its data with it."
+        case .applications: "Apps on this Mac, the ones not opened in months first. Removing one takes its data with it."
         case .downloads: "Disk images already installed, and downloads untouched for a long time."
+        case .largeFiles: "Big files of your own that nobody has opened in months. Only you can say if they can go."
         case .appLeftovers: "Files left behind by apps that are gone or have updated."
         case .logsAndTemp: "Logs, crash reports and temporary files macOS has finished with."
         }
@@ -44,8 +47,9 @@ public enum JunkCategory: String, Sendable, Codable, CaseIterable, Identifiable 
         switch self {
         case .developer: "hammer"
         case .caches: "shippingbox"
-        case .unusedApps: "app.dashed"
+        case .applications: "app.dashed"
         case .downloads: "arrow.down.circle"
+        case .largeFiles: "doc.badge.clock"
         case .appLeftovers: "trash"
         case .logsAndTemp: "clock.arrow.circlepath"
         }

@@ -75,7 +75,7 @@ struct OverviewView: View {
 
     private var sentence: String {
         if model.phase == .scanning { return "found so far. Each pane fills in as its checks finish." }
-        if !model.hasScanned { return "Venedig looks where junk collects on a Mac and sorts what it finds into six panes." }
+        if !model.hasScanned { return "Venedig looks where junk collects on a Mac and sorts what it finds into seven panes." }
         if model.scanWasStopped { return "found before the scan was stopped. Scan again to check the rest." }
         if model.totalBytes == 0 { return "Nothing to clean. This Mac is tidy." }
         if model.safeBytes(in: nil) >= model.reviewBytes(in: nil) {

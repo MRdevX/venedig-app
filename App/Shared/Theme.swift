@@ -224,8 +224,9 @@ extension JunkCategory {
         switch self {
         case .developer: "hammer.fill"
         case .caches: "archivebox.fill"
-        case .unusedApps: "app.dashed"
+        case .applications: "app.dashed"
         case .downloads: "arrow.down.circle.fill"
+        case .largeFiles: "doc.fill"
         case .appLeftovers: "shippingbox.fill"
         case .logsAndTemp: "doc.text.fill"
         }
@@ -235,8 +236,9 @@ extension JunkCategory {
         switch self {
         case .developer: .indigo
         case .caches: .teal
-        case .unusedApps: .purple
+        case .applications: .purple
         case .downloads: .blue
+        case .largeFiles: .pink
         case .appLeftovers: .orange
         case .logsAndTemp: .gray
         }
