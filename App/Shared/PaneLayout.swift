@@ -215,8 +215,8 @@ struct PaneCell: View {
                     .font(.system(size: 13))
                     .lineSpacing(3)
                     .foregroundStyle(Ink.muted)
+                    .lineLimit(3)
                     .frame(maxWidth: 260, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 10)
             }
             amount(size == .hero ? 64 : 40)

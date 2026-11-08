@@ -69,7 +69,7 @@ struct Amount: View {
         }
         .monospacedDigit()
         .lineLimit(1)
-        .fixedSize()
+        .minimumScaleFactor(0.4)
     }
 }
 

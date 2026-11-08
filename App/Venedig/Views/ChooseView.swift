@@ -25,8 +25,8 @@ struct ChooseView: View {
                     Text(category.summary + " Ticked items are part of the cleanup.")
                         .font(.system(size: 14)).lineSpacing(4)
                         .foregroundStyle(Ink.muted)
+                        .lineLimit(3)
                         .frame(maxWidth: 520, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 Amount(bytes: model.bytes(in: category), size: 44)
