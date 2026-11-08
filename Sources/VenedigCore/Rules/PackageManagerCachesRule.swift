@@ -6,7 +6,7 @@ public struct PackageManagerCachesRule: CleanupRule {
     public let name = "Package manager caches"
     public let category = JunkCategory.caches
     public let risk = Risk.safe
-    public let explanation = "Download caches of npm, pnpm, yarn, pip, uv, SwiftPM, CocoaPods, Maven and Homebrew. Everything is re-fetched on demand. pnpm's content store is hard-linked into node_modules, so removing it does not break installed projects."
+    public let explanation = "Download caches of npm, pnpm, Yarn, Bun, Deno, pip, uv, SwiftPM, CocoaPods, Carthage, Maven, Terraform and Homebrew. Everything is re-fetched on demand. pnpm's content store is hard-linked into node_modules, so removing it does not break installed projects."
 
     public init() {}
 
@@ -18,6 +18,7 @@ public struct PackageManagerCachesRule: CleanupRule {
         Entry(rel: "Library/pnpm/store", name: "pnpm content store", detail: "Hard-linked into projects; re-fetched on install", risk: .review, selected: false),
         Entry(rel: "Library/Caches/pnpm", name: "pnpm metadata cache", detail: "Registry metadata", risk: .safe, selected: true),
         Entry(rel: ".cache/yarn", name: "Yarn cache", detail: "Yarn 1 offline mirror", risk: .safe, selected: true),
+        Entry(rel: "Library/Caches/Yarn", name: "Yarn cache (macOS)", detail: "Yarn 1 cache in Library", risk: .safe, selected: true),
         Entry(rel: ".yarn/berry/cache", name: "Yarn Berry cache", detail: "Global zip cache", risk: .safe, selected: true),
         Entry(rel: ".cache/pip", name: "pip cache", detail: "Wheels and HTTP cache", risk: .safe, selected: true),
         Entry(rel: ".cache/uv", name: "uv cache", detail: "Python wheels", risk: .safe, selected: true),
@@ -36,6 +37,10 @@ public struct PackageManagerCachesRule: CleanupRule {
         Entry(rel: ".sdkman/archives", name: "SDKMAN archives", detail: "Installer zips, not the installed SDKs", risk: .safe, selected: true),
         Entry(rel: ".sdkman/tmp", name: "SDKMAN temp", detail: "Leftover downloads", risk: .safe, selected: true),
         Entry(rel: ".nvm/.cache", name: "nvm download cache", detail: "Node tarballs", risk: .safe, selected: true),
+        Entry(rel: ".bun/install/cache", name: "Bun cache", detail: "Packages installed by `bun install`", risk: .safe, selected: true),
+        Entry(rel: "Library/Caches/deno", name: "Deno cache", detail: "Remote modules and compiled code", risk: .safe, selected: true),
+        Entry(rel: "Library/Caches/org.carthage.CarthageKit", name: "Carthage cache", detail: "Downloaded dependencies and binaries", risk: .safe, selected: true),
+        Entry(rel: ".terraform.d/plugin-cache", name: "Terraform plugin cache", detail: "Providers, re-downloaded by `terraform init`", risk: .safe, selected: true),
     ]
 
     public func scan(_ ctx: ScanContext) async throws -> [Finding] {

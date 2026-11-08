@@ -322,4 +322,13 @@ extension RuleTests {
         #expect(Set(findings.map(\.name)) == ["com.gone.Editor · Application Support", "com.gone.Editor · Preferences", "com.gone.Editor · Saved Application State"])
         #expect(findings.allSatisfy { !$0.selectedByDefault && $0.risk == .review && $0.detail == "No installed app uses com.gone.Editor" })
     }
+
+    @Test func packageCachesIncludeNewTools() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        for rel in [".bun/install/cache/x", "Library/Caches/deno/x", "Library/Caches/org.carthage.CarthageKit/x", ".terraform.d/plugin-cache/x"] {
+            try fx.file(rel, bytes: 2000)
+        }
+        let findings = try await PackageManagerCachesRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["Bun cache", "Deno cache", "Carthage cache", "Terraform plugin cache"])
+    }
 }

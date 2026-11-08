@@ -18,6 +18,7 @@ public struct BuildArtifactsRule: CleanupRule {
         ".next": ["package.json"],
         ".nuxt": ["package.json"],
         ".turbo": ["package.json"],
+        ".nx": ["nx.json"],
         ".parcel-cache": ["package.json"],
         "dist": ["package.json"],
         ".build": ["Package.swift"],
