@@ -22,6 +22,10 @@ struct Fixture {
     var paths: Paths { Paths(home: home, tmpDir: tmp, projectRoots: [develop], systemTmp: systemTmp, applicationFolders: [applications]) }
     var context: ScanContext { ScanContext(paths: paths) }
 
+    func context(daysFromNow days: Int) -> ScanContext {
+        ScanContext(paths: paths, now: Date().addingTimeInterval(Double(days) * 86_400))
+    }
+
     @discardableResult
     func dir(_ rel: String, under base: URL? = nil) throws -> URL {
         let u = (base ?? home).appending(path: rel, directoryHint: .isDirectory)

@@ -397,6 +397,31 @@ extension RuleTests {
         #expect(findings.first.map { !$0.selectedByDefault && $0.detail == "nvm default is v20.11.1, newest is v22.3.0" } == true)
     }
 
+    @Test func oldDownloadsSkipRecentFilesAndInstallers() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Downloads/report.pdf", bytes: 3000)
+        try fx.file("Downloads/Tool.dmg", bytes: 3000)
+        let recent = try fx.file("Downloads/new.pdf", bytes: 3000)
+        try fx.touch(recent, daysAgo: -195)
+        let findings = try await OldDownloadsRule().scan(fx.context(daysFromNow: 200))
+        #expect(findings.map(\.name) == ["report.pdf"])
+        #expect(findings.first.map { !$0.selectedByDefault && $0.risk == .review } == true)
+    }
+
+    @Test func largeOldFilesSkipPackagesAndRecentFiles() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        for rel in ["Movies/trip.mov", "Movies/fresh.mov", "Movies/Library.photoslibrary/original.heic"] {
+            try fx.file(rel, bytes: 200_000)
+        }
+        try fx.file("Documents/small.zip", bytes: 1000)
+        try fx.touch(fx.home.appending(path: "Movies/fresh.mov"), daysAgo: -115)
+        var rule = LargeOldFilesRule()
+        rule.minimumBytes = 100_000
+        let findings = try await rule.scan(fx.context(daysFromNow: 120))
+        #expect(findings.map(\.name) == ["trip.mov"])
+        #expect(findings.first.map { !$0.selectedByDefault && $0.category == .largeFiles } == true)
+    }
+
     @Test func packageCachesIncludeNewTools() async throws {
         let fx = try Fixture(); defer { fx.remove() }
         for rel in [".bun/install/cache/x", "Library/Caches/deno/x", "Library/Caches/org.carthage.CarthageKit/x", ".terraform.d/plugin-cache/x"] {
