@@ -218,9 +218,7 @@ final class AppModel {
     }
 
     func visibleFindings(in category: JunkCategory?) -> [Finding] {
-        findings(in: category).filter { f in
-            searchText.isEmpty || f.name.localizedCaseInsensitiveContains(searchText) || f.detail.localizedCaseInsensitiveContains(searchText) || f.url.path.localizedCaseInsensitiveContains(searchText)
-        }
+        findings(in: category).filter { $0.matches(searchText) }
     }
 
     func bytes(in category: JunkCategory?) -> Int64 {
