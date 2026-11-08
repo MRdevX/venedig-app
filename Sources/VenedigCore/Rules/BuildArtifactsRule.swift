@@ -18,6 +18,7 @@ public struct BuildArtifactsRule: CleanupRule {
         ".next": ["package.json"],
         ".nuxt": ["package.json"],
         ".turbo": ["package.json"],
+        ".nx": ["nx.json"],
         ".parcel-cache": ["package.json"],
         "dist": ["package.json"],
         ".build": ["Package.swift"],
@@ -62,7 +63,7 @@ public struct BuildArtifactsRule: CleanupRule {
                             lastUsed: last,
                             selectedByDefault: stale
                         ) { out.append(f) }
-                        continue // never descend into artifact folders
+                        continue
                     }
                     if depth < maxDepth, !n.hasPrefix(".") {
                         frontier.append((child, depth + 1))

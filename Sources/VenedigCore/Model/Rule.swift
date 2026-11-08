@@ -103,6 +103,11 @@ public struct ScanContext: Sendable {
         try? fileManager.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
     }
 
+    public func lastTouched(_ url: URL) -> Date? {
+        let added = try? url.resourceValues(forKeys: [.addedToDirectoryDateKey]).addedToDirectoryDate
+        return [modificationDate(url), added].compactMap { $0 }.max()
+    }
+
     public func days(since date: Date?) -> Int? {
         guard let date else { return nil }
         return Int(now.timeIntervalSince(date) / 86_400)

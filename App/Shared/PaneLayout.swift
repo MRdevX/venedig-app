@@ -339,7 +339,7 @@ struct PaneCell: View {
                 } else if review == 0 {
                     Text("all safe").foregroundStyle(Ink.mint)
                 } else if safe == 0 {
-                    Text(category == .unusedApps ? "always your call" : "all of it needs your look").foregroundStyle(Ink.gold)
+                    Text(category == .applications ? "always your call" : "all of it needs your look").foregroundStyle(Ink.gold)
                 } else {
                     Text("\(Text("\(ByteFormat.string(safe)) safe").foregroundStyle(Ink.mint)) · \(Text("\(ByteFormat.string(review)) to look at").foregroundStyle(Ink.gold))")
                         .foregroundStyle(Ink.muted)

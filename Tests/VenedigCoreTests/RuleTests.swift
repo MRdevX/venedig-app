@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import VenedigModel
 @testable import VenedigCore
 
 @Suite struct RuleTests {
@@ -289,5 +290,180 @@ extension RuleTests {
         let findings = try await AgentRuntimesRule().scan(fx.context)
         #expect(findings.map(\.name) == ["Codex runtime"])
         #expect(findings.first.map { !$0.selectedByDefault && $0.risk == .review } == true)
+    }
+}
+
+extension RuleTests {
+    @Test func inventoryMatchesLibraryItemsByBundleIDAndVendor() throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.app("Tool", bundleID: "com.example.Tool")
+        let inventory = AppInventory(paths: fx.paths)
+        #expect(inventory.owner(ofLibraryItem: "com.example.tool.plist")?.name == "Tool")
+        #expect(inventory.owner(ofLibraryItem: "com.example.Tool.ShareExtension")?.name == "Tool")
+        #expect(inventory.owner(ofLibraryItem: "ABCDE12345.group.com.example.Tool")?.name == "Tool")
+        #expect(!inventory.isOrphan("com.example.Updater"))
+        #expect(inventory.isOrphan("com.gone.Editor"))
+        #expect(inventory.isOrphan("com.gone.Editor.savedState"))
+        #expect(!inventory.isOrphan("com.apple.Safari"))
+        #expect(!inventory.isOrphan("org.cups.PrintingPrefs.plist"))
+        #expect(!inventory.isOrphan("Google"))
+        #expect(!inventory.isOrphan("homebrew.mxcl.postgresql.plist"))
+    }
+
+    @Test func orphanedAppDataListsOnlyItemsNoAppUses() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.app("Tool", bundleID: "com.example.Tool")
+        try fx.file("Library/Application Support/com.gone.Editor/db.sqlite", bytes: 5000)
+        try fx.file("Library/Containers/com.example.Tool/Data/x", bytes: 5000)
+        try fx.file("Library/Preferences/com.gone.Editor.plist", bytes: 500)
+        try fx.file("Library/Preferences/com.apple.finder.plist", bytes: 500)
+        try fx.file("Library/Saved Application State/com.gone.Editor.savedState/data.data", bytes: 500)
+        try fx.file("Library/Caches/com.gone.Editor/x", bytes: 500)
+        let findings = try await OrphanedAppDataRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["com.gone.Editor · Application Support", "com.gone.Editor · Preferences", "com.gone.Editor · Saved Application State"])
+        #expect(findings.allSatisfy { !$0.selectedByDefault && $0.risk == .review && $0.detail == "No installed app uses com.gone.Editor" })
+    }
+
+    @Test func userLogsPreselectOnlyQuietLogsAndSkipClaimedFolders() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let old = try fx.file("Library/Logs/Quiet/app.log", bytes: 2000)
+        try fx.touch(old, daysAgo: 30)
+        try fx.touch(old.deletingLastPathComponent(), daysAgo: 30)
+        try fx.file("Library/Logs/Busy/app.log", bytes: 2000)
+        try fx.file("Library/Logs/DiagnosticReports/x.ips", bytes: 2000)
+        try fx.file("Library/Logs/JetBrains/idea.log", bytes: 2000)
+        let findings = try await UserLogsRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["Quiet", "Busy"])
+        #expect(findings.first { $0.name == "Quiet" }?.selectedByDefault == true)
+        #expect(findings.first { $0.name == "Busy" }?.selectedByDefault == false)
+    }
+
+    @Test func diagnosticReportsAreOneSafePreselectedFinding() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Logs/DiagnosticReports/a.ips", bytes: 2000)
+        try fx.file("Library/Logs/DiagnosticReports/b.ips", bytes: 2000)
+        let findings = try await DiagnosticReportsRule().scan(fx.context)
+        #expect(findings.count == 1 && findings[0].detail == "2 reports" && findings[0].selectedByDefault && findings[0].risk == .safe)
+    }
+
+    @Test func appCachesSkipFoldersOtherRulesClaim() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.app("Tool", bundleID: "com.example.Tool")
+        for rel in ["com.example.Tool/x", "com.gone.Editor/x", "Mystery/x", "Google/Chrome/Default/x", "JetBrains/x", "com.apple.Safari/x", "com.example.Tool.ShipIt/x", "deno/x", "Yarn/x"] {
+            try fx.file("Library/Caches/\(rel)", bytes: 2000)
+        }
+        let findings = try await AppCachesRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["Tool cache", "com.gone.Editor", "Mystery"])
+        #expect(findings.first { $0.name == "Tool cache" }.map { $0.selectedByDefault && $0.risk == .safe } == true)
+        #expect(findings.first { $0.name == "Mystery" }.map { !$0.selectedByDefault && $0.risk == .review } == true)
+    }
+
+    @Test func iosBackupsAreNamedByDeviceAndNeverPreselected() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let plist = try PropertyListSerialization.data(fromPropertyList: ["Device Name": "Test iPhone"], format: .xml, options: 0)
+        try fx.file("Library/Application Support/MobileSync/Backup/00008110-ABC/Info.plist", content: String(decoding: plist, as: UTF8.self))
+        try fx.file("Library/Application Support/MobileSync/Backup/00008110-ABC/Manifest.db", bytes: 9000)
+        let findings = try await IOSBackupsRule().scan(fx.context)
+        #expect(findings.map(\.name) == ["Test iPhone backup"])
+        #expect(findings.first.map { !$0.selectedByDefault && $0.risk == .destructive } == true)
+    }
+
+    @Test func mailDownloadsArePreselected() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Containers/com.apple.mail/Data/Library/Mail Downloads/ABC/invoice.pdf", bytes: 3000)
+        let findings = try await MailDownloadsRule().scan(fx.context)
+        #expect(findings.count == 1 && findings[0].selectedByDefault)
+    }
+
+    @Test func editorCachesKeepTheExtensionVersionInUse() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Library/Application Support/Code/CachedExtensionVSIXs/x.vsix", bytes: 3000)
+        try fx.file("Library/Application Support/Code/Cache/x", bytes: 3000)
+        for v in ["ms-python.python-2024.1.0-darwin-arm64", "ms-python.python-2024.2.0-darwin-arm64", "esbenp.prettier-vscode-10.1.0", "esbenp.prettier-vscode-11.0.0"] {
+            try fx.file(".vscode/extensions/\(v)/package.json", bytes: 1000)
+        }
+        try fx.file(".vscode/extensions/extensions.json", content: #"[{"relativeLocation":"ms-python.python-2024.2.0-darwin-arm64"},{"relativeLocation":"esbenp.prettier-vscode-10.1.0"}]"#)
+        let findings = try await EditorCachesRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["VS Code CachedExtensionVSIXs", "VS Code · ms-python.python-2024.1.0-darwin-arm64", "VS Code · esbenp.prettier-vscode-11.0.0"])
+    }
+
+    @Test func toolchainVersionsKeepDefaultAndNewest() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        for v in ["v18.20.0", "v20.11.1", "v22.3.0"] { try fx.file(".nvm/versions/node/\(v)/bin/node", bytes: 2000) }
+        try fx.file(".nvm/alias/default", content: "20\n")
+        for v in ["3.11.9", "3.12.4"] { try fx.file(".pyenv/versions/\(v)/bin/python", bytes: 2000) }
+        try fx.file(".pyenv/version", content: "system\n")
+        let findings = try await ToolchainVersionsRule().scan(fx.context)
+        #expect(findings.map(\.name) == ["Node v18.20.0 (nvm)"])
+        #expect(findings.first.map { !$0.selectedByDefault && $0.detail == "nvm default is v20.11.1, newest is v22.3.0" } == true)
+    }
+
+    @Test func oldDownloadsSkipRecentFilesAndInstallers() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("Downloads/report.pdf", bytes: 3000)
+        try fx.file("Downloads/Tool.dmg", bytes: 3000)
+        let recent = try fx.file("Downloads/new.pdf", bytes: 3000)
+        try fx.touch(recent, daysAgo: -195)
+        let findings = try await OldDownloadsRule().scan(fx.context(daysFromNow: 200))
+        #expect(findings.map(\.name) == ["report.pdf"])
+        #expect(findings.first.map { !$0.selectedByDefault && $0.risk == .review } == true)
+    }
+
+    @Test func largeOldFilesSkipPackagesAndRecentFiles() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        for rel in ["Movies/trip.mov", "Movies/fresh.mov", "Movies/Library.photoslibrary/original.heic"] {
+            try fx.file(rel, bytes: 200_000)
+        }
+        try fx.file("Documents/small.zip", bytes: 1000)
+        try fx.touch(fx.home.appending(path: "Movies/fresh.mov"), daysAgo: -115)
+        var rule = LargeOldFilesRule()
+        rule.minimumBytes = 100_000
+        let findings = try await rule.scan(fx.context(daysFromNow: 120))
+        #expect(findings.map(\.name) == ["trip.mov"])
+        #expect(findings.first.map { !$0.selectedByDefault && $0.category == .largeFiles } == true)
+    }
+
+    @Test func packageCachesIncludeNewTools() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        for rel in [".bun/install/cache/x", "Library/Caches/deno/x", "Library/Caches/org.carthage.CarthageKit/x", ".terraform.d/plugin-cache/x"] {
+            try fx.file(rel, bytes: 2000)
+        }
+        let findings = try await PackageManagerCachesRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["Bun cache", "Deno cache", "Carthage cache", "Terraform plugin cache"])
+    }
+}
+
+extension RuleTests {
+    static let rulesThatRunTools: Set<RuleID> = ["homebrew-cleanup", "docker-reclaimable", "simulator-devices", "simulator-runtimes"]
+
+    @Test func noPathIsReportedByTwoRules() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.app("Tool", bundleID: "com.example.Tool")
+        try fx.app("Cursor", bundleID: "com.todesktop.cursor")
+        for rel in [
+            "Library/Caches/Google/Chrome/Default/Cache/x", "Library/Caches/Google/AndroidStudio2026.1/x", "Library/Caches/JetBrains/IntelliJIdea/x",
+            "Library/Caches/com.example.Tool/x", "Library/Caches/com.gone.Editor/x", "Library/Caches/com.example.Tool.ShipIt/x",
+            "Library/Caches/Homebrew/x", "Library/Caches/deno/x", "Library/Caches/Yarn/x", "Library/Caches/com.apple.dt.Xcode/x",
+            "Library/Application Support/Cursor/Code Cache/x", "Library/Application Support/Cursor/logs/x", "Library/Application Support/Code/CachedExtensionVSIXs/x",
+            "Library/Application Support/com.gone.Editor/x", "Library/Application Support/com.gone.Chat/Code Cache/x",
+            "Library/Application Support/MobileSync/Backup/ABC/Manifest.db", "Library/Containers/com.apple.mail/Data/Library/Mail Downloads/x",
+            "Library/Containers/com.gone.Editor/x", "Library/Logs/DiagnosticReports/x.ips", "Library/Logs/JetBrains/x", "Library/Logs/Google/AndroidStudio2026.1/x",
+            "Library/Logs/Tool/x", ".nvm/.cache/x", ".nvm/versions/node/v18.0.0/x", ".nvm/versions/node/v20.0.0/x",
+            "Downloads/Tool.dmg", "Downloads/photos.zip", ".vscode/extensions/a.b-1.0.0/x", ".vscode/extensions/a.b-2.0.0/x",
+        ] {
+            try fx.file(rel, bytes: 2000)
+        }
+        let rules = RuleCatalog.all.filter { !Self.rulesThatRunTools.contains($0.id) }
+        try fx.file("Downloads/old.pdf", bytes: 2000)
+        let report = await Scanner(rules: rules, context: fx.context(daysFromNow: 200)).scan()
+        #expect(report.errors.isEmpty, "\(report.errors)")
+        let urls = report.findings.map { ($0.ruleID, $0.url.standardizedFileURL.path) }
+        for (i, a) in urls.enumerated() {
+            for b in urls[(i + 1)...] {
+                let overlap = a.1 == b.1 || a.1.hasPrefix(b.1 + "/") || b.1.hasPrefix(a.1 + "/")
+                #expect(!overlap, "\(a.0) \(a.1) overlaps \(b.0) \(b.1)")
+            }
+        }
+        #expect(Set(report.findings.map(\.ruleID)).count >= 12)
     }
 }

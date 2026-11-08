@@ -10,6 +10,10 @@ public struct ElectronUpdaterLeftoversRule: CleanupRule {
 
     public init() {}
 
+    static func claims(_ name: String) -> Bool {
+        name.hasSuffix(".ShipIt") || name.hasSuffix("-updater")
+    }
+
     public func scan(_ ctx: ScanContext) async throws -> [Finding] {
         var out: [Finding] = []
         for d in ctx.children(of: ctx.paths.caches, directoriesOnly: true) {

@@ -55,4 +55,4 @@
 - Each pane has an SF Symbol and a system colour (`JunkCategory.symbol`, `.tint` in
   `App/Shared/Theme.swift`), drawn as a System Settings-style squircle by `CategoryIcon`.
 - Liquid Glass only on the navigation and control layer (toolbar, sidebar, buttons, bars,
-  sheets); content such as the six panes uses semantic fills, never glass on glass (DR-0006).
+  sheets); content such as the seven panes uses semantic fills, never glass on glass (DR-0006).

@@ -2,7 +2,7 @@ import Foundation
 import VenedigModel
 
 public enum RemoteProtocol {
-    public static let version = 1
+    public static let version = 2
     public static let serviceType = "_venedig._tcp"
 }
 

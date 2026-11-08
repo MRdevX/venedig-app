@@ -2,10 +2,10 @@
 id: 0004
 title: Group findings into six plain-language panes, not by tool
 issues: []
-status: accepted
+status: superseded
 date: 2026-10-30
 supersedes: []
-superseded_by: []
+superseded_by: [DR-0007]
 related: [DR-0003]
 areas: [core, app, cli]
 ---
