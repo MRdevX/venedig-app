@@ -38,6 +38,13 @@ struct Fixture {
         return u
     }
 
+    @discardableResult
+    func app(_ name: String, bundleID: String) throws -> URL {
+        let plist = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": bundleID, "CFBundleName": name, "CFBundleExecutable": name], format: .xml, options: 0)
+        try file("\(name).app/Contents/Info.plist", under: applications, content: String(decoding: plist, as: UTF8.self))
+        return applications.appending(path: "\(name).app", directoryHint: .isDirectory)
+    }
+
     func touch(_ url: URL, daysAgo: Int) throws {
         let date = Date().addingTimeInterval(-Double(daysAgo) * 86_400)
         try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)

@@ -291,3 +291,35 @@ extension RuleTests {
         #expect(findings.first.map { !$0.selectedByDefault && $0.risk == .review } == true)
     }
 }
+
+extension RuleTests {
+    @Test func inventoryMatchesLibraryItemsByBundleIDAndVendor() throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.app("Tool", bundleID: "com.example.Tool")
+        let inventory = AppInventory(paths: fx.paths)
+        #expect(inventory.owner(ofLibraryItem: "com.example.tool.plist")?.name == "Tool")
+        #expect(inventory.owner(ofLibraryItem: "com.example.Tool.ShareExtension")?.name == "Tool")
+        #expect(inventory.owner(ofLibraryItem: "ABCDE12345.group.com.example.Tool")?.name == "Tool")
+        #expect(!inventory.isOrphan("com.example.Updater"))
+        #expect(inventory.isOrphan("com.gone.Editor"))
+        #expect(inventory.isOrphan("com.gone.Editor.savedState"))
+        #expect(!inventory.isOrphan("com.apple.Safari"))
+        #expect(!inventory.isOrphan("org.cups.PrintingPrefs.plist"))
+        #expect(!inventory.isOrphan("Google"))
+        #expect(!inventory.isOrphan("homebrew.mxcl.postgresql.plist"))
+    }
+
+    @Test func orphanedAppDataListsOnlyItemsNoAppUses() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.app("Tool", bundleID: "com.example.Tool")
+        try fx.file("Library/Application Support/com.gone.Editor/db.sqlite", bytes: 5000)
+        try fx.file("Library/Containers/com.example.Tool/Data/x", bytes: 5000)
+        try fx.file("Library/Preferences/com.gone.Editor.plist", bytes: 500)
+        try fx.file("Library/Preferences/com.apple.finder.plist", bytes: 500)
+        try fx.file("Library/Saved Application State/com.gone.Editor.savedState/data.data", bytes: 500)
+        try fx.file("Library/Caches/com.gone.Editor/x", bytes: 500)
+        let findings = try await OrphanedAppDataRule().scan(fx.context)
+        #expect(Set(findings.map(\.name)) == ["com.gone.Editor · Application Support", "com.gone.Editor · Preferences", "com.gone.Editor · Saved Application State"])
+        #expect(findings.allSatisfy { !$0.selectedByDefault && $0.risk == .review && $0.detail == "No installed app uses com.gone.Editor" })
+    }
+}
