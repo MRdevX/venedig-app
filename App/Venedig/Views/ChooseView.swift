@@ -92,9 +92,9 @@ struct ChooseView: View {
 
     private var table: some View {
         Table(of: Finding.self, selection: $highlighted, sortOrder: sortOrder) {
-            TableColumn("") { f in TickBox(finding: f) }
+            TableColumn("") { f in TickBox(model: model, finding: f) }
                 .width(18)
-            TableColumn("Item", sortUsing: FindingOrder(.name)) { f in ItemCell(finding: f) }
+            TableColumn("Item", sortUsing: FindingOrder(.name)) { f in ItemCell(model: model, finding: f) }
                 .width(min: 240, ideal: 420)
             TableColumn("Last used", sortUsing: FindingOrder(.lastUsed)) { f in
                 Text(f.lastUsed.map { $0.formatted(.relative(presentation: .named)) } ?? "–")
@@ -117,7 +117,7 @@ struct ChooseView: View {
                     Section {
                         ForEach(group.findings) { TableRow($0) }
                     } header: {
-                        GroupHeader(group: group)
+                        GroupHeader(model: model, group: group)
                     }
                 }
             } else {
@@ -206,7 +206,7 @@ private struct RuleGroup: Identifiable {
 }
 
 private struct GroupHeader: View {
-    @Environment(AppModel.self) private var model
+    let model: AppModel
     let group: RuleGroup
 
     var body: some View {
@@ -227,7 +227,7 @@ private struct GroupHeader: View {
 }
 
 private struct TickBox: View {
-    @Environment(AppModel.self) private var model
+    let model: AppModel
     let finding: Finding
 
     var body: some View {
@@ -238,7 +238,7 @@ private struct TickBox: View {
 }
 
 private struct ItemCell: View {
-    @Environment(AppModel.self) private var model
+    let model: AppModel
     let finding: Finding
 
     var body: some View {
