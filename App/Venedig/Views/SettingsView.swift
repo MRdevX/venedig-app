@@ -51,6 +51,7 @@ private struct RulesSettings: View {
             Text("Turned-off rules are skipped by the next scan.").font(.caption).foregroundStyle(.secondary)
         }
         .formStyle(.grouped)
+        .safeAreaInset(edge: .bottom) { RescanBar() }
     }
 }
 
@@ -108,5 +109,23 @@ private struct LocationsSettings: View {
             }
         }
         .formStyle(.grouped)
+        .safeAreaInset(edge: .bottom) { RescanBar() }
+    }
+}
+
+private struct RescanBar: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.settingsChangedSinceScan {
+            HStack {
+                Text("Changes apply to the next scan.").foregroundStyle(.secondary)
+                Spacer()
+                Button("Scan Now") { model.scan() }.disabled(model.phase != .idle)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .background(.bar)
+        }
     }
 }

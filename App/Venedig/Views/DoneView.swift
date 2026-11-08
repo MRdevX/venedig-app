@@ -31,11 +31,13 @@ struct DoneView: View {
         JunkCategory.allCases.filter { c in model.bytes(in: c) == 0 && report.items.contains { $0.finding.category == c && $0.freedBytes > 0 } }.count
     }
     private var skippedBytes: Int64 { report.skipped.reduce(0) { $0 + $1.finding.bytes } }
+    private var notStartedBytes: Int64 { report.notStarted.reduce(0) { $0 + $1.finding.bytes } }
     private var remaining: Int64 { model.totalBytes }
+    private var trashPending: Bool { report.trashedBytes > 0 && !model.trashEmptied }
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Eyebrow(text: "Done · \(report.items.count - report.skipped.count - report.failed.count) items")
+            Eyebrow(text: "\(report.wasStopped ? "Stopped" : "Done") · \(counted(report.removed.count, "item")) removed")
             Amount(bytes: report.freedBytes, size: 132).padding(.top, 26)
             Text(sentence)
                 .font(.system(size: 19)).lineSpacing(5)
@@ -45,24 +47,31 @@ struct DoneView: View {
                 .padding(.top, 20)
 
             VStack(alignment: .leading, spacing: 12) {
-                LedgerRow(mark: .mint, label: report.trashedBytes > 0 ? "Moved to Trash" : "Deleted", value: ByteFormat.string(report.freedBytes))
+                LedgerRow(mark: .mint, label: trashPending ? "Moved to Trash" : "Removed", value: ByteFormat.string(report.freedBytes))
                 if !report.skipped.isEmpty {
-                    LedgerRow(mark: .hollow, label: "Kept, \(report.skipped.count) in use", value: ByteFormat.string(skippedBytes), dimmed: true)
+                    LedgerRow(mark: .hollow, label: "Kept back, \(counted(report.skipped.count, "item"))", value: ByteFormat.string(skippedBytes), dimmed: true)
+                }
+                if report.wasStopped {
+                    LedgerRow(mark: .hollow, label: "Not reached, \(counted(report.notStarted.count, "item"))", value: ByteFormat.string(notStartedBytes), dimmed: true)
                 }
                 if !report.failed.isEmpty {
-                    LedgerRow(mark: .gold, label: "Could not remove", value: "\(report.failed.count)")
+                    LedgerRow(mark: .gold, label: "Could not remove", value: counted(report.failed.count, "item"))
                 }
-                LedgerRow(mark: .gold, label: "Still needs your look", value: ByteFormat.string(remaining))
+                if model.uncheckedSafeBytes > 0 {
+                    LedgerRow(mark: .mint, label: "Safe, left unticked", value: ByteFormat.string(model.uncheckedSafeBytes), dimmed: true)
+                }
+                LedgerRow(mark: .gold, label: "Still needs your look", value: ByteFormat.string(model.reviewBytes(in: nil)))
             }
             .padding(.top, 30)
 
             actions.padding(.top, 34)
             Spacer(minLength: 20)
-            DiskFooter(afterCleanup: report.trashedBytes)
+            DiskFooter(afterCleanup: trashPending ? report.trashedBytes : 0)
         }
     }
 
     private var sentence: String {
+        if report.trashedBytes > 0, model.trashEmptied { return "removed and the Trash is empty. The space is free right now." }
         if report.trashedBytes > 0 { return "moved to Trash. The space is yours the moment you empty it." }
         if report.freedBytes > 0 { return "deleted. The space is free right now." }
         return "Nothing could be removed this time. The panes show what was kept and why."
@@ -76,7 +85,7 @@ struct DoneView: View {
         } else {
             Button("Back to overview") { model.dismissDone() }.buttonStyle(PrimaryButtonStyle())
         }
-        if report.trashedBytes > 0 {
+        if trashPending {
             Button("Empty Trash now") { confirmEmptyTrash = true }
                 .buttonStyle(GhostButtonStyle())
                 .padding(.top, 10)

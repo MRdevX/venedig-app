@@ -11,7 +11,7 @@ struct CleanConfirmSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Eyebrow(text: "\(model.selectedFindings.count) items on \(model.macName)")
+                Eyebrow(text: "\(counted(model.selectedFindings.count, "item")) on \(model.macName)")
                 Amount(bytes: model.selectedBytes, size: 64).padding(.top, 18)
                 Sentence(text: permanent
                          ? "will be deleted permanently on the Mac. This cannot be undone."

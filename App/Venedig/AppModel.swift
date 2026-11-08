@@ -38,6 +38,9 @@ final class AppModel {
     var finishedRules: Set<RuleID> = []
     var errors: [RuleError] = []
     var lastScan: Date?
+    var scanWasStopped = false
+    private var scannedRules: Set<RuleID> = []
+    private var scannedRoots: [String] = []
     var scanDuration: TimeInterval?
     var freedSinceScan: Int64 = 0
 
@@ -70,6 +73,7 @@ final class AppModel {
     var finishedCategories: Set<JunkCategory> = []
     var recentlyCleaned: [CleanItemResult] = []
     var lastClean: CleanReport?
+    var trashEmptied = false
 
     enum Screen { case overview, choose(JunkCategory), cleaning, done(CleanReport) }
 
@@ -136,9 +140,12 @@ final class AppModel {
         errors = []
         scanDuration = nil
         freedSinceScan = 0
+        scanWasStopped = false
         refreshStatus()
         let scanner = Scanner(context: ScanContext(paths: paths))
         let ruleIDs = enabledRuleIDs
+        scannedRules = ruleIDs
+        scannedRoots = projectRoots
         let started = Date()
         scanTask = Task { [weak self] in
             for await event in scanner.events(ruleIDs: ruleIDs) {
@@ -171,6 +178,11 @@ final class AppModel {
         scanTask?.cancel()
         scanTask = nil
         activeRules = []
+        findings.sort { $0.bytes > $1.bytes }
+        if !finishedRules.isEmpty {
+            lastScan = Date()
+            scanWasStopped = true
+        }
         phase = .idle
     }
 
@@ -182,7 +194,16 @@ final class AppModel {
     func rules(in category: JunkCategory) -> [any CleanupRule] { RuleCatalog.rules(in: category).filter { !disabledRules.contains($0.id) } }
     func isEnabled(_ id: RuleID) -> Bool { !disabledRules.contains(id) }
     func setEnabled(_ id: RuleID, _ on: Bool) {
-        if on { disabledRules.remove(id) } else { disabledRules.insert(id) }
+        if on {
+            disabledRules.remove(id)
+        } else {
+            disabledRules.insert(id)
+            for f in findings where f.ruleID == id { selected.remove(f.id) }
+        }
+    }
+
+    var settingsChangedSinceScan: Bool {
+        hasScanned && (scannedRules != enabledRuleIDs || scannedRoots != projectRoots)
     }
 
     var ruleTotal: Int { enabledRuleIDs.count }
@@ -226,6 +247,11 @@ final class AppModel {
 
     var selectedFindings: [Finding] { findings.filter { selected.contains($0.id) } }
     var selectedBytes: Int64 { selectedFindings.reduce(0) { $0 + $1.bytes } }
+    var selectionIsAllSafe: Bool { selectedFindings.allSatisfy(\.selectedByDefault) }
+
+    var uncheckedSafeBytes: Int64 {
+        findings.filter { $0.selectedByDefault && !selected.contains($0.id) }.reduce(0) { $0 + $1.bytes }
+    }
 
     func selectedBytes(in category: JunkCategory) -> Int64 {
         findings(in: category).filter { selected.contains($0.id) }.reduce(0) { $0 + $1.bytes }
@@ -324,6 +350,7 @@ final class AppModel {
         finishedCategories = []
         recentlyCleaned = []
         lastClean = nil
+        trashEmptied = false
         let cleaner = Cleaner(context: CleanContext(paths: paths, dryRun: false))
         let mode = cleanMode
         cleanTask = Task { [weak self] in
@@ -406,7 +433,10 @@ final class AppModel {
         let script = NSAppleScript(source: "tell application \"Finder\" to empty trash")
         var error: NSDictionary?
         script?.executeAndReturnError(&error)
-        guard let error else { return }
+        guard let error else {
+            trashEmptied = true
+            return
+        }
         throw TrashError(
             code: error[NSAppleScript.errorNumber] as? Int,
             message: error[NSAppleScript.errorMessage] as? String ?? "Finder did not respond."

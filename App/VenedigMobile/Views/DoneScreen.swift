@@ -12,17 +12,17 @@ struct DoneScreen: View {
     var body: some View {
         PaneScreen(mode: .done, caption: "Six panes · sized as before the cleanup") {
             VStack(alignment: .leading, spacing: 0) {
-                Eyebrow(text: "Done · \(summary.removedCount) items")
+                Eyebrow(text: "Done · \(counted(summary.removedCount, "item")) removed")
                 HeroAmount(bytes: summary.freedBytes).padding(.top, 18)
                 Sentence(text: sentence).padding(.top, 14)
 
                 VStack(alignment: .leading, spacing: 12) {
                     LedgerRow(mark: .mint, label: summary.trashedBytes > 0 ? "Moved to Trash" : "Deleted", value: ByteFormat.string(summary.freedBytes))
                     if !summary.skipped.isEmpty {
-                        LedgerRow(mark: .hollow, label: "Kept, \(summary.skipped.count) in use", value: ByteFormat.string(keptBytes), dimmed: true)
+                        LedgerRow(mark: .hollow, label: "Kept back, \(counted(summary.skipped.count, "item"))", value: ByteFormat.string(keptBytes), dimmed: true)
                     }
                     if !summary.failed.isEmpty {
-                        LedgerRow(mark: .gold, label: "Could not remove", value: "\(summary.failed.count)")
+                        LedgerRow(mark: .gold, label: "Could not remove", value: counted(summary.failed.count, "item"))
                     }
                     LedgerRow(mark: .gold, label: "Still needs your look", value: ByteFormat.string(model.totalBytes))
                 }
