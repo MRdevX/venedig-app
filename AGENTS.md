@@ -28,6 +28,9 @@ vendored copy drifts from `.agents/house-rules.lock.json`.
 | Slice layout | one rule per file in `Sources/VenedigCore/Rules/`, registered in `RuleCatalog`; shared engine in `Scan/`, `Clean/`, `System/`; Mac screens in `App/Venedig/Views/`, Mac remote host in `App/Venedig/Remote/`, iOS screens in `App/VenedigMobile/Views/`, views both apps draw in `App/Shared/` |
 | Decision records | `docs/decisions/`, files named `NNNN-short-slug.md` |
 | Stack doc | `docs/stack.md` |
+| Devices | iOS `iPhone 17` simulator |
+| Cleanup | none |
+| Ticket loop | none |
 
 ## Layout
 
