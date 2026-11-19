@@ -1,7 +1,7 @@
 # Decision records
 
 Why the project is the way it is. Accepted records are binding; supersede, never edit.
-Template: `_template.md`. Process: skill `house-decision`.
+Template: `_template.md`. Process: skill `mr-decision`.
 
 | ID | Title | Status | Date |
 | -- | ----- | ------ | ---- |
