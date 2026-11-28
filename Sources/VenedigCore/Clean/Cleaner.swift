@@ -170,11 +170,15 @@ final class UndoLog: @unchecked Sendable {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions.insert(.withFractionalSeconds)
-        let stamp = formatter.string(from: Date()).replacingOccurrences(of: ":", with: "-")
-        let url = dir.appending(path: "clean-\(stamp).jsonl").standardizedFileURL
-        guard FileManager.default.createFile(atPath: url.path, contents: nil),
-              let h = try? FileHandle(forWritingTo: url) else { return nil }
-        return UndoLog(url: url, handle: h)
+        var url: URL
+        var fd: Int32
+        repeat {
+            let stamp = formatter.string(from: Date()).replacingOccurrences(of: ":", with: "-")
+            url = dir.appending(path: "clean-\(stamp).jsonl").standardizedFileURL
+            fd = Darwin.open(url.path, O_WRONLY | O_CREAT | O_EXCL, 0o644)
+        } while fd == -1 && errno == EEXIST
+        guard fd >= 0 else { return nil }
+        return UndoLog(url: url, handle: FileHandle(fileDescriptor: fd, closeOnDealloc: true))
     }
 
     private init(url: URL, handle: FileHandle) {
