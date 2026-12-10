@@ -1,4 +1,4 @@
-HOUSE_RULES ?= $(HOME)/Develop/Github/house-rules
+HOUSE_RULES ?= $(HOME)/Develop/Github/capo
 DERIVED := .build/xcode
 # xcbeautify shortens xcodebuild output (errors and warnings only); plain output where it is not installed.
 XCB := $(if $(shell command -v xcbeautify),| xcbeautify --quiet,)
