@@ -37,6 +37,7 @@ copy drifts from `.agents/house-rules.lock.json`.
 | Error tracker | none |
 | Logs | none |
 | Worktrees | `git worktree`, Claude's under `.claude/worktrees/` |
+| Security | the only network entry point is `RemoteListener`, which accepts phones paired over TLS-PSK (`RemoteKey`); pairing keys live in the Keychain (`KeyStore`). Removals pass `PathPolicy` and go to the Trash by default (DR-0002) |
 
 ## Layout
 
