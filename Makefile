@@ -37,7 +37,7 @@ format:
 	swiftformat Sources Tests App
 
 house-rules-sync:
-	node $(HOUSE_RULES)/bin/house-rules.mjs sync --project=.
+	python3 scripts/house-rules-check.py --sync $(HOUSE_RULES)
 
 house-rules-check:
 	python3 scripts/house-rules-check.py
