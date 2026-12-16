@@ -1,0 +1,10 @@
+{
+  "source": "github.com/MRdevX/capo",
+  "commit": "fdfef2c5494bb4025c12e81a9019c71472f48c3f",
+  "files": {
+    ".agents/house-rules.md": "0cfa22dac28dca52249102ef4462b4455b21408ab9e71834c09d9963e3512516",
+    ".agents/hooks/format-on-edit.sh": "d6bc46bfe7224ed1451e8673ae102d02fb9009dee239e9dff3b5d465028818af",
+    ".agents/hooks/guard-bash.sh": "e4c6739947253b4e2cfd66aed233c1d2387b77d7e361870e9c53b62a4fb6ae95",
+    ".agents/hooks/post-compact.sh": "2bf477b4a08034928aef4f18bcf1762a4064ea189ec78f64577859d46752ac61"
+  }
+}

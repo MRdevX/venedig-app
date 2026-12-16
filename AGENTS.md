@@ -14,15 +14,16 @@ Full text (shared across all our projects):
 
 @.agents/house-rules.md
 
-Skills and agents come from the capo plugin (`/capo:pr`, `/capo:review`, …); only the rules and
-the hooks in `.agents/hooks/` are copied here. Refresh both with `make house-rules-sync` from a
-capo checkout (`HOUSE_RULES=<path>`, default `~/Develop/Github/capo`).
+capo's skills and agents come from the capo plugin (`/capo:…`), not from this repo. Only the rules
+and the three hooks in `.agents/hooks/` are copied from `github.com/MRdevX/capo`. Never edit the
+copies: change capo, run `make house-rules-sync`, and commit the result. `make gate` fails when a
+copy drifts from `.agents/house-rules.lock.json`.
 
 ## Project facts
 
 | Fact | Value |
 | ---- | ----- |
-| Gate | `make gate` (by hand before pushing; the repo has no CI) |
+| Gate | `make gate` (by hand before pushing; there is no CI) |
 | Issue reference | `Fixes #123` in the PR Overview |
 | Extra PR sections | none |
 | Endpoint sources | none, Venedig has no HTTP API |
@@ -32,15 +33,10 @@ capo checkout (`HOUSE_RULES=<path>`, default `~/Develop/Github/capo`).
 | Devices | iOS `iPhone 17` simulator |
 | Cleanup | none |
 | Ticket loop | none |
-
-Optional facts:
-
-| Fact | Value |
-| ---- | ----- |
-| Tracker | `github` issues on `MRdevX/venedig-app` |
+| Tracker | `github` issues |
 | Error tracker | none |
-| Logs | none, the apps ship without telemetry |
-| Worktrees | `git worktree`, under `.claude/worktrees/` |
+| Logs | none |
+| Worktrees | `git worktree`, Claude's under `.claude/worktrees/` |
 | Security | the only network entry point is `RemoteListener`, which accepts phones paired over TLS-PSK (`RemoteKey`); pairing keys live in the Keychain (`KeyStore`). Removals pass `PathPolicy` and go to the Trash by default (DR-0002) |
 
 ## Layout
@@ -70,7 +66,7 @@ swift run venedig scan --all       # read-only scan of this Mac
 swift run venedig clean            # dry run; --yes to move to Trash
 make app                           # xcodegen + xcodebuild of the Mac and iOS apps
 make install                       # Release build of the Mac app into /Applications, relaunched
-make gate                          # build, test and both apps
+make gate                          # everything above plus the house-rules lock check
 ```
 
 ## Rules for rules

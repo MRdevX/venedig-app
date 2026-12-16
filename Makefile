@@ -5,9 +5,9 @@ XCB := $(if $(shell command -v xcbeautify),| xcbeautify --quiet,)
 SHELL := /bin/bash
 .SHELLFLAGS := -o pipefail -c
 
-.PHONY: gate build test app install lint format house-rules-sync
+.PHONY: gate build test app install lint format house-rules-sync house-rules-check
 
-gate: build test app
+gate: house-rules-check build test app
 
 build:
 	swift build
@@ -37,5 +37,7 @@ format:
 	swiftformat Sources Tests App
 
 house-rules-sync:
-	cp $(HOUSE_RULES)/house-rules.md .agents/house-rules.md
-	cp $(HOUSE_RULES)/project/hooks/{guard-bash,format-on-edit,post-compact}.sh .agents/hooks/
+	python3 scripts/house-rules-check.py --sync $(HOUSE_RULES)
+
+house-rules-check:
+	python3 scripts/house-rules-check.py
