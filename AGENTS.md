@@ -14,14 +14,16 @@ Full text (shared across all our projects):
 
 @.agents/house-rules.md
 
-Re-sync with `make house-rules-sync` after a rules change upstream; `make gate` fails when the
-vendored copy drifts from `.agents/house-rules.lock.json`.
+capo's skills and agents come from the capo plugin (`/capo:…`), not from this repo. Only the rules
+and the three hooks in `.agents/hooks/` are copied from `github.com/MRdevX/capo`. Never edit the
+copies: change capo, run `make house-rules-sync`, and commit the result. `make gate` fails when a
+copy drifts from `.agents/house-rules.lock.json`.
 
 ## Project facts
 
 | Fact | Value |
 | ---- | ----- |
-| Gate | `make gate` |
+| Gate | `make gate` (by hand before pushing; there is no CI) |
 | Issue reference | `Fixes #123` in the PR Overview |
 | Extra PR sections | none |
 | Endpoint sources | none, Venedig has no HTTP API |
@@ -31,6 +33,10 @@ vendored copy drifts from `.agents/house-rules.lock.json`.
 | Devices | iOS `iPhone 17` simulator |
 | Cleanup | none |
 | Ticket loop | none |
+| Tracker | `github` issues |
+| Error tracker | none |
+| Logs | none |
+| Worktrees | `git worktree`, Claude's under `.claude/worktrees/` |
 
 ## Layout
 
