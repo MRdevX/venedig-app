@@ -1,4 +1,3 @@
-HOUSE_RULES ?= $(HOME)/Develop/Github/capo
 DERIVED := .build/xcode
 # xcbeautify shortens xcodebuild output (errors and warnings only); plain output where it is not installed.
 XCB := $(if $(shell command -v xcbeautify),| xcbeautify --quiet,)
@@ -37,7 +36,7 @@ format:
 	swiftformat Sources Tests App
 
 house-rules-sync:
-	python3 scripts/house-rules-check.py --sync $(HOUSE_RULES)
+	node scripts/house-rules.mjs sync
 
 house-rules-check:
 	python3 scripts/house-rules-check.py
