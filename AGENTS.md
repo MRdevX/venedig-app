@@ -14,10 +14,13 @@ Full text (shared across all our projects):
 
 @.agents/house-rules.md
 
-capo's skills and agents come from the capo plugin (`/capo:…`), not from this repo. Only the rules
-and the three hooks in `.agents/hooks/` are copied from `github.com/MRdevX/capo`. Never edit the
-copies: change capo, run `make house-rules-sync`, and commit the result. `make gate` fails when a
-copy drifts from `.agents/house-rules.lock.json`.
+The rules, hooks, loop, capo's skills (`.agents/skills`, linked from `.claude/skills` and
+`.cursor/skills`) and agents (`.claude/agents`, `.cursor/agents`) are vendored from
+`github.com/MRdevX/capo`, so Cursor, Codex and cloud agents get them too; the capo plugin is off in
+`.claude/settings.json` so nothing loads twice. Never edit a file listed in
+`.agents/house-rules.lock.json`: change capo, run `make house-rules-sync`, and commit the result.
+`make gate` fails when a copy drifts from the lock. The weekly `capo-sync.yml` workflow opens that
+PR on its own.
 
 ## Project facts
 
