@@ -1,5 +1,18 @@
 version: 2
 updates:
+  - package-ecosystem: github-actions
+    directories:
+      - /
+    schedule:
+      interval: monthly
+    rebase-strategy: disabled
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
   - package-ecosystem: swift
     directory: /
     schedule:
