@@ -4,6 +4,7 @@
 xcuserdata/
 DerivedData/
 build/
+!.agents/skills/build/
 dist/
 .DS_Store
 
